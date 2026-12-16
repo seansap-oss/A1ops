@@ -41,7 +41,10 @@ const RATES_MONTHLY_INR = {
  */
 export function calculateMeteredPrice(input: PricingInput): PricingBreakdown {
   const lineItems: { label: string; amountInr: number }[] = [
-    { label: "Core ERP & PWA Platform", amountInr: RATES_MONTHLY_INR.basePlatform },
+    {
+      label: "Core ERP & PWA Platform",
+      amountInr: RATES_MONTHLY_INR.basePlatform,
+    },
     {
       label: `Staff Seats (${input.maxStaff} × ₹${RATES_MONTHLY_INR.perStaffSeat})`,
       amountInr: input.maxStaff * RATES_MONTHLY_INR.perStaffSeat,
@@ -56,16 +59,21 @@ export function calculateMeteredPrice(input: PricingInput): PricingBreakdown {
     });
   }
 
-  (Object.keys(RATES_MONTHLY_INR.features) as (keyof FeatureFlags)[]).forEach((key) => {
-    if (input.features[key]) {
-      lineItems.push({
-        label: `Module: ${key}`,
-        amountInr: RATES_MONTHLY_INR.features[key],
-      });
-    }
-  });
+  (Object.keys(RATES_MONTHLY_INR.features) as (keyof FeatureFlags)[]).forEach(
+    (key) => {
+      if (input.features[key]) {
+        lineItems.push({
+          label: `Module: ${key}`,
+          amountInr: RATES_MONTHLY_INR.features[key],
+        });
+      }
+    },
+  );
 
-  const monthlySubtotalInr = lineItems.reduce((sum, item) => sum + item.amountInr, 0);
+  const monthlySubtotalInr = lineItems.reduce(
+    (sum, item) => sum + item.amountInr,
+    0,
+  );
 
   let cycleTotalInr = monthlySubtotalInr;
   if (input.billingCycle === "weekly") {

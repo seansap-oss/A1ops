@@ -9,7 +9,11 @@ export const FeatureFlagsSchema = z.object({
 });
 
 export const CreateTenantSchema = z.object({
-  slug: z.string().min(2).max(40).regex(/^[a-z0-9-]+$/),
+  slug: z
+    .string()
+    .min(2)
+    .max(40)
+    .regex(/^[a-z0-9-]+$/),
   companyName: z.string().min(2).max(100),
   ownerEmail: z.string().email(),
   billingCycle: z.enum(["weekly", "monthly", "yearly"]),
@@ -21,13 +25,13 @@ export const CreateTenantSchema = z.object({
 
 export const ApkHandshakeSchema = z.object({
   tenantSlug: z.string().min(2),
-  deviceUuid: z.string().min(8),
-  installedVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+  deviceUuid: z.string().uuid(),
+  installedVersion: z.string().regex(/^\d{1,5}\.\d{1,5}\.\d{1,5}$/),
   gpsEnabled: z.boolean(),
 });
 
 export const GstCalculateSchema = z.object({
-  taxableAmountInr: z.number().min(0),
+  taxableAmountInr: z.number().min(0).max(1e10),
   gstRatePct: z.number().min(0).max(28),
   isInterState: z.boolean().default(false),
   isNilMonth: z.boolean().default(false),

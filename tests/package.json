@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "name": "a1ops-browser-tests",
+  "scripts": {
+    "test": "node browser.cjs"
+  },
+  "dependencies": {
+    "playwright": "^1.66.0"
+  }
+}

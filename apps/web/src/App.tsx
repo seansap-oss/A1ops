@@ -1,85 +1,162 @@
-import React, { useState, useEffect } from "react";
-import { Sun, Moon, ShieldCheck, Building2, Smartphone } from "lucide-react";
-import { INITIAL_APK_RELEASES, INITIAL_TENANTS } from "./data/mockSeed";
-import { DevSuperAdmin } from "./components/DevSuperAdmin";
-import { CompanyAdmin } from "./components/CompanyAdmin";
-import { MobilePwaPreview } from "./components/MobilePwaPreview";
-
-type ActiveConsole = "dev_admin" | "company_admin" | "mobile_pwa";
-
-export default function App() {
-  const [darkMode, setDarkMode] = useState(true);
-  const [activeConsole, setActiveConsole] = useState<ActiveConsole>("dev_admin");
-  const [tenants, setTenants] = useState(INITIAL_TENANTS);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", darkMode);
-  }, [darkMode]);
-
+import { useEffect, useState } from "react";
+import { api, native, base, demo } from "./client";
+import { BrandMark } from "./components/BrandMark";
+import { ThemeMode } from "./components/ThemeSwitcher";
+import { LandingPage } from "./components/LandingPage";
+import { SuperAdminConsole } from "./components/SuperAdminConsole";
+import { CompanyAdminConsole } from "./components/CompanyAdminConsole";
+import { MobilePttApp } from "./components/MobilePttApp";
+import { LogOut } from "lucide-react";
+function Login() {
+  const [mode, set] = useState("Password"),
+    [error, report] = useState("");
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Global Top Navigation */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-steel-800 bg-white/90 dark:bg-steel-950/90 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-ambercore text-steel-950 font-black flex items-center justify-center text-sm">
-              A1
-            </div>
-            <div>
-              <h1 className="text-sm font-bold leading-tight">A1Ops — OneApp AI Assistant</h1>
-              <p className="text-[11px] text-slate-500">Multi-Tenant SaaS • PWA + Controlled APK</p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setActiveConsole("dev_admin")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                activeConsole === "dev_admin"
-                  ? "bg-ambercore text-steel-950"
-                  : "bg-slate-100 dark:bg-steel-800 text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" /> Developer Super Admin
-            </button>
-            <button
-              onClick={() => setActiveConsole("company_admin")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                activeConsole === "company_admin"
-                  ? "bg-ambercore text-steel-950"
-                  : "bg-slate-100 dark:bg-steel-800 text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5" /> Company Admin
-            </button>
-            <button
-              onClick={() => setActiveConsole("mobile_pwa")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                activeConsole === "mobile_pwa"
-                  ? "bg-ambercore text-steel-950"
-                  : "bg-slate-100 dark:bg-steel-800 text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              <Smartphone className="w-3.5 h-3.5" /> Mobile PWA / APK
-            </button>
-            <button
-              onClick={() => setDarkMode(!darkMode)}
-              aria-label="Toggle theme"
-              className="p-2 rounded-lg border border-slate-200 dark:border-steel-700"
-            >
-              {darkMode ? <Sun className="w-4 h-4 text-ambercore" /> : <Moon className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
-        {activeConsole === "dev_admin" && (
-          <DevSuperAdmin tenants={tenants} setTenants={setTenants} releases={INITIAL_APK_RELEASES} />
+    <main className="grid place-items-center min-h-screen p-4">
+      <form
+        className="panel stack w-full max-w-sm"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const data = Object.fromEntries(new FormData(e.currentTarget));
+          try {
+            await api(
+              "auth/" +
+                (mode === "Password"
+                  ? "login"
+                  : mode === "Code"
+                    ? "otp/verify"
+                    : "otp/request"),
+              data,
+            );
+            if (mode === "OTP") set("Code");
+            else location.assign("/");
+          } catch (e: any) {
+            report(e.message);
+          }
+        }}
+      >
+        <BrandMark />
+        <h1>Sign in</h1>
+        <input
+          required
+          name={mode === "Password" ? "email" : "identifier"}
+          placeholder={
+            mode === "Password" ? "Username or email" : "Email or mobile (+91…)"
+          }
+        />
+        {mode === "Password" && (
+          <input
+            required
+            type="password"
+            name="password"
+            placeholder="Password"
+          />
         )}
-        {activeConsole === "company_admin" && <CompanyAdmin />}
-        {activeConsole === "mobile_pwa" && <MobilePwaPreview />}
-      </main>
-    </div>
+        {mode === "Code" && (
+          <input
+            required
+            name="token"
+            pattern="[0-9]{6}"
+            placeholder="6-digit code"
+          />
+        )}
+        <button className="primary">
+          {mode === "OTP" ? "Request code" : "Sign in"}
+        </button>
+        <button
+          type="button"
+          onClick={() => set(mode === "Password" ? "OTP" : "Password")}
+        >
+          Use {mode === "Password" ? "one-time code" : "password"}
+        </button>
+        <a className="control text-center" href={base + "/api/auth/google"}>
+          Continue with Google
+        </a>
+        <p role="alert">{error}</p>
+        <a href="/landing">Back to platform</a>
+      </form>
+    </main>
+  );
+}
+export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(
+    () => localStorage.a1ops_theme || "black",
+  );
+  const [session, set] = useState<any>(null);
+  useEffect(() => {
+    document.documentElement.dataset.theme = localStorage.a1ops_theme = theme;
+    document
+      .querySelector("meta[name=theme-color]")
+      ?.setAttribute(
+        "content",
+        getComputedStyle(document.body).backgroundColor,
+      );
+  }, [theme]);
+  useEffect(() => {
+    if (
+      location.pathname === "/landing" ||
+      (!native && location.pathname === "/")
+    )
+      return;
+    api("auth/me")
+      .then(set)
+      .catch(() => set(false));
+  }, []);
+  const path = location.pathname;
+  const props = {
+    theme,
+    onThemeChange: setTheme,
+    onNavigate: (path: string) => location.assign(path),
+  };
+  if (path === "/landing" || (!native && path === "/"))
+    return <LandingPage {...props} />;
+  if (session === null)
+    return (
+      <div className="p-8">
+        <BrandMark />
+      </div>
+    );
+  if (!session) return <Login />;
+  const dev = session.role === "developer_super_admin",
+    ops = [
+      "company_owner",
+      "ops_manager",
+      "branch_lead",
+      "accountant",
+    ].includes(session.role);
+  return (
+    <>
+      {demo && (
+        <div className="text-center text-xs bg-elevated py-2">
+          Web demo · Sample data in this tab ·{" "}
+          <a className="underline" href="/landing">
+            Landing page
+          </a>
+        </div>
+      )}
+      {!session.testing && (
+        <div className="flex justify-end p-2">
+          <button
+            className="flex items-center gap-2 text-xs"
+            onClick={async () => {
+              await api("auth/logout", {});
+              location.reload();
+            }}
+          >
+            <LogOut size={14} />
+            Sign out
+          </button>
+        </div>
+      )}
+      {native || path === "/app" || (!dev && !ops) ? (
+        <MobilePttApp
+          {...props}
+          onOpenAdmin={() => location.assign(dev ? "/admin" : "/company")}
+        />
+      ) : path === "/company" || !dev ? (
+        <CompanyAdminConsole {...props} />
+      ) : (
+        <SuperAdminConsole {...props} />
+      )}
+    </>
   );
 }

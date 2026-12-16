@@ -1,26 +1,11 @@
-# SECURITY.md — A1Ops Security Baseline
+# Security and activation
 
-## 1. Authentication & Session Management (3-Way Auth)
-- Unified `users` model supporting:
-  1. **Username / Email + Password** (hashed with Argon2id or bcrypt; never stored plaintext).
-  2. **Email / Mobile OTP** (6-digit code, 5-minute TTL, hashed at rest, strictly rate-limited).
-  3. **OAuth (Google Sign-In)**.
-- All three flows issue **`HttpOnly`, `Secure`, `SameSite=Lax`** session cookies. Long-lived tokens are never stored in `localStorage`.
+Local test mode is loopback-only and refuses a configured DATABASE_URL. Keep Vite local too. The test identity has full demo access. Production forces login and requires PostgreSQL. With AUTH_ENFORCE=true and no database credentials the demo bypass is disabled and users cannot sign in.
 
-## 2. Strict Role & Tenant Isolation
-- **Developer Super Admin (`developer_super_admin`)** routes live under `/api/dev-admin/*` and require server-side role verification.
-- **Company Admin & Staff** routes enforce `tenant_id` scoping on every SQL query and via PostgreSQL Row-Level Security (RLS). A user in Company A can never read or mutate Company B's stock, invoices, or GPS logs.
-- Client-side hidden buttons or disabled UI tabs are never trusted as access control.
+Configure Supabase Auth for password, email and SMS six-digit OTPs with a 300-second lifetime and Google OAuth. Use an email template that includes the OTP code. Allow the exact web origin plus /api/auth/callback. Supabase handles password and OTP hashing, expiry and verification. Link provisioned public.users.auth_id to the managed identity UUID and assign the tenant, role and optional username. A developer account uses developer_super_admin and no tenant. Never derive role from submitted profile data.
 
-## 3. Financial & Inventory Integrity
-- **Server-Side Math Only**: Metered SaaS subscription prices, POS invoice totals, and CGST/SGST/IGST calculations are computed strictly on the server from database unit prices. Client-submitted totals are ignored.
-- **POS Approval Gate**: Mechanics can reserve parts on a job card, but inventory deduction only executes inside a database transaction when a `branch_lead` or `company_owner` approves payment.
-- **Immutable Audio Logs**: Walkie-talkie audio rows have `is_locked = true` enforced at the database policy level (no `DELETE` permission for field staff roles).
+Deploy behind HTTPS on the same origin. Use a trusted database connection with certificate verification. The backend database role must be able to access application tables. RLS is enabled with default deny for unprivileged clients. The server scopes operations by authenticated tenant, filters sensitive responses and checks write roles. Do not expose the backend connection in client code. Sessions use random opaque cookies with Secure, HttpOnly and SameSite=Lax. Only SHA-256 digests are stored. Sessions expire after eight hours. Login and handshake endpoints are rate limited.
 
-## 4. HTTP, Upload & Webhook Hardening
-- **Security Headers**: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security`.
-- **Strict CORS**: Explicit origin allowlist only (never `*` with credentials).
-- **Rate Limiting**: Applied to `/api/auth/login`, `/api/auth/otp`, and `/api/apk/handshake`.
-- **Upload Validation**: Photos, videos, and Opus audio files are checked by magic bytes and size caps, saved with random UUID storage keys, and served non-executably.
-- **Webhook Verification**: WhatsApp Cloud API webhooks verify HMAC-SHA256 signatures against the raw request body before JSON parsing.
-- **PII Scrubbing**: Passwords, OTPs, session cookies, and tokens are scrubbed from all server logs.
+Webhook signatures use X-Hub-Signature-256 and HMAC-SHA256 over the original bytes. Configure /api/hooks/whatsapp or /api/hooks/missed-call. The companion body has id, account, from and note. Incoming requests create review drafts. Delivery requires explicit approval and worker configuration. Verify recipients before enabling live delivery.
+
+Uploads are limited to 16 MiB and checked against file signatures. UUID storage keys and database triggers protect original media. No malware scanning or server-side transcoding is included. Pricing, tax and stock changes are computed by the API. Clients supply an Idempotency-Key for every company action. Restrict access to local devices and offline storage. Device identifiers and GPS reports are client assertions. Production needs strong enrollment, server-side session binding to device policy and hardware testing.

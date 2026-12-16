@@ -16,8 +16,10 @@ export function calculateGst(
   taxableAmountInr: number,
   gstRatePct: number,
   isInterState: boolean,
-  isNilMonth: boolean
+  isNilMonth: boolean,
 ): GstCalculationResult {
+  if (isNilMonth && taxableAmountInr !== 0)
+    throw new RangeError("Nonzero sales");
   if (isNilMonth || taxableAmountInr === 0) {
     return {
       isNilFiling: true,
@@ -30,9 +32,13 @@ export function calculateGst(
     };
   }
 
-  const totalGstInr = Number(((taxableAmountInr * gstRatePct) / 100).toFixed(2));
-  const cgstInr = isInterState ? 0 : Number((totalGstInr / 2).toFixed(2));
-  const sgstInr = isInterState ? 0 : Number((totalGstInr / 2).toFixed(2));
+  const paise = Math.round(taxableAmountInr * 100);
+  const tax = Number(
+    (BigInt(paise) * BigInt(Math.round(gstRatePct * 100)) + 5000n) / 10000n,
+  );
+  const totalGstInr = tax / 100;
+  const cgstInr = isInterState ? 0 : Math.floor(tax / 2) / 100;
+  const sgstInr = isInterState ? 0 : Math.ceil(tax / 2) / 100;
   const igstInr = isInterState ? totalGstInr : 0;
 
   return {

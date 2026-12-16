@@ -1,53 +1,47 @@
-# A1Ops — OneApp AI Assistant (Multi-Tenant SaaS + Controlled APK)
+# A1Ops
 
-A1Ops is a multi-tenant Business Operations, Industrial ERP, Field Dispatch, and AI Assistant platform built as a **mobile-first Progressive Web App (PWA)** (iOS Safari & Android Chrome native-feel) paired with a **separated, version-controlled Android APK** for field workers, mechanics, drivers, and branch staff.
+A multi-branch operations PWA and a separate Capacitor 6 Android project. This is a local integration build with demo data. See [PROJECT.md](PROJECT.md) for verification and outstanding production work.
 
-## Dual-Admin Architecture
-1. **A1Ops Developer Super Admin (`Mission Control`)** — For you (the platform developer):
-   - Onboard & manage all client companies.
-   - Assign **Weekly / Monthly / Yearly** billing cycles.
-   - Metered modular pricing: price scales automatically by **Staff Seats + Branches + Enabled Features**.
-   - **Tenant Version Pinning**: Pin each company to a specific release (`v1.0.0-stable`, `v1.1.0-canary`, or `custom-build`) so ongoing development never disrupts live client businesses.
-   - **Controlled APK Distribution**: Publish APK builds, enforce minimum versions, trigger in-app update prompts, and approve/revoke APK device logins.
-2. **Company Admin (`Business Command Center`)** — For each client company:
-   - Add branches/brands, manage staff roles, dispatch calendar (Calendar / List / Staff views), QR stock catalog, Repair-to-POS payment approval gate, GST + Nil/Zero Filing, and Accountant Sync.
+## Windows setup
 
----
+Use Node 24 and PowerShell. For a fresh checkout only, run
 
-## Quick Start (Windows PowerShell → `D:\Oneapp Ai assistant`)
-
-### 1. Extract the ZIP from Downloads to `D:\Oneapp Ai assistant`
 ```powershell
-New-Item -ItemType Directory -Force -Path "D:\Oneapp Ai assistant"
-Expand-Archive -Path "$env:USERPROFILE\Downloads\a1ops-oneapp-ai-assistant.zip" -DestinationPath "D:\Oneapp Ai assistant" -Force
-cd "D:\Oneapp Ai assistant"
+git clone https://github.com/seansap-oss/A1ops.git "D:\Oneapp Ai assistant"
 ```
 
-### 2. Connect to GitHub (`https://github.com/seansap-oss/A1ops`)
+From the existing checkout, use two terminals.
+
 ```powershell
-git init
-git branch -M main
-git remote add origin https://github.com/seansap-oss/A1ops.git
-git add .
-git commit -m "chore: initial A1Ops SaaS, PWA, Dual Admin & Controlled APK scaffold"
-git push -u origin main
+Set-Location "D:\Oneapp Ai assistant"
+npm.cmd ci --prefix apps/api
+npm.cmd ci --prefix apps/web
+if (!(Test-Path apps/api/.env)) { Copy-Item apps/api/.env.example apps/api/.env }
+npm.cmd --prefix apps/api run dev
 ```
 
-### 3. Run Locally (Frontend PWA + Backend API)
 ```powershell
-# Terminal 1 — Backend API
-cd "D:\Oneapp Ai assistant\apps\api"
-Copy-Item .env.example .env
-npm install
-npm run dev
-
-# Terminal 2 — Frontend PWA (Developer Super Admin + Company Admin + Mobile PWA)
-cd "D:\Oneapp Ai assistant\apps\web"
-npm install
-npm run dev
+Set-Location "D:\Oneapp Ai assistant"
+npm.cmd --prefix apps/web run dev
 ```
 
-### 4. Handoff to AntiGravity & Supabase
-1. Create a Supabase project and run `supabase/migrations/0001_initial_schema.sql` in the Supabase SQL Editor.
-2. Paste `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SESSION_SECRET` into `apps/api/.env`.
-3. Open `D:\Oneapp Ai assistant` in AntiGravity — `PRODUCT.md`, `PROJECT.md`, `ARCHITECTURE.md`, and `SECURITY.md` provide full context so AntiGravity can wire live Supabase queries, WhatsApp Cloud API webhooks, and Android Capacitor builds seamlessly.
+Open [Mission Control](http://localhost:5173/admin), [Company ERP](http://localhost:5173/company), [Field](http://localhost:5173/app) or [Platform](http://localhost:5173/landing). The Vite server proxies the API on port 4000. Use localhost consistently. Restart previously running servers after upgrading. The API uses one local PostgreSQL data directory per checkout. Run a single instance against it.
+
+By default, developer and company routes use a local operator with test privileges. Do not expose these ports through a public tunnel. Production requires an authenticated Supabase setup described in [SECURITY.md](SECURITY.md). See [Android instructions](apps/mobile-apk/README-APK-BUILD.md).
+
+## Publish reviewed changes
+
+```powershell
+git remote get-url origin
+git status -sb
+git add .gitignore README.md ARCHITECTURE.md SECURITY.md PROJECT.md PRODUCT.md apps supabase tests
+git diff --cached --stat
+git commit -m "Connect A1Ops consoles, ERP transactions and Android field client"
+git push origin HEAD
+```
+
+The expected origin is https://github.com/seansap-oss/A1ops.git. Review pre-existing edits and keep secrets, local databases, signing keys and APK binaries out of Git.
+
+## Web testing
+
+The root URL and /landing show the landing page. Vercel uses the demo build with sample records in session storage. The pricing function is the only public API. Local development uses the full API. Keep Android builds separate and only run them on explicit request.

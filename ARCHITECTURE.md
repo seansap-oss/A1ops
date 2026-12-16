@@ -1,32 +1,11 @@
-# ARCHITECTURE.md — Multi-Tenant Versioned SaaS & Controlled APK
+# Architecture
 
-## 1. Modular Monolith Backend Pattern
-All API endpoints follow strict unidirectional layering:
-`HTTP Route (thin) -> Zod Schema Validation -> Pure Service Module -> Parameterized Repository (Supabase/Postgres)`
+Express validates requests and calls pricing, GST, workflow and APK services. The shared query and transaction adapter in db.ts uses parameterized SQL with pg or embedded PGlite. The local database uses both migrations on initial creation and seeds demo records. Managed schema upgrades are explicit.
 
-- **No business logic in routes.**
-- **Explicit state machines** for workshop jobs (`intake -> parts_reserved -> completed -> pos_approved_stock_deducted`) and invoices (`draft -> paid -> gst_filed`).
-- **Idempotency keys** (`Idempotency-Key` header) required on payment approvals, invoice creation, and outbound WhatsApp dispatches so flaky mobile networks never double-bill or double-deduct stock.
+Each mutation takes a tenant lock, checks the receipt by tenant and idempotency key, validates a digest containing operator and payload, then commits data and receipt together. A job passes through intake, in_progress, completed_pending_pos and paid_stock_deducted. Completion creates a draft invoice. Approval moves it to paid, reduces reserved and on-hand quantities and records tax in the same transaction. The service recognizes paid to gst_filed for a future filing integration. Transfer dispatch reserves units and receipt moves them between branches.
 
-## 2. Tenant Version Pinning Strategy
-To allow continuous development without breaking live paying businesses:
-1. Every tenant row in `tenants` references `pinned_release_id` (e.g., `v1.0.0-stable`).
-2. Frontend assets are deployed to versioned paths or release channels (`/releases/v1.0.0/`, `/releases/v1.1.0-beta/`), and API feature gates read `tenant.enabled_features` and `release_versions` from the database.
-3. You can build and test `v1.2.0` on your internal sandbox tenant while existing clients remain safely locked on `v1.0.0-stable` until you click **Promote Version** in Developer Super Admin.
+The APK handshake reads the subscription, pinned release, user and device flags. It compares the installed package version to minimum and latest versions and evaluates GPS and forced updates. Clients poll the policy. URL and SHA-256 registration assumes a separately verified signed binary. Release pin metadata does not deploy web bundles.
 
-## 3. Controlled Android APK Lifecycle
-1. **Separated Build Target**: `apps/mobile-apk` uses Capacitor to package the PWA into a signed Android `.apk`.
-2. **Launch Handshake (`POST /api/apk/handshake`)**:
-   - Sends `device_id`, `installed_apk_version`, and `tenant_slug`.
-   - Server checks:
-     - Is the tenant's Weekly/Monthly/Yearly subscription active?
-     - Is this device/staff member authorized?
-     - Is `installed_apk_version < min_apk_version`? -> If yes, locks the app and displays a direct **Download Latest APK** button pointing to your hosted APK URL.
-     - Is `installed_apk_version < latest_apk_version`? -> Shows a non-blocking **Update Available** banner.
-3. **Mandatory GPS Lock**:
-   - When `gps_lock_fleet` is enabled for the tenant, the APK checks native GPS status before allowing Clock-In or Task Acceptance.
-   - Turning off GPS triggers a compliance alert to the Operations Manager and locks active task buttons until restored.
+The field client writes JSON mutations to SQLite on Android and IndexedDB on the web. Replay runs on reconnect and startup with the original key. Initial login and media uploads require connectivity. The worker caches public app assets only. Recording uses browser MediaRecorder, Opus where available and MP4 fallback. Broadcasts use polling and playback depends on browser permission.
 
-## 4. Offline-First & Hourly Google Drive Backup
-- Mobile staff actions (photos, 128kbps Opus audio logs, job ticks) write to **local SQLite** first, then sync to Supabase when online.
-- A scheduled cron job runs every hour to export encrypted database snapshots and audio/photo archives to the company's linked Google Drive folder.
+A single optional worker claims approved drafts before delivery. Provider timeouts require manual reconciliation. Unapproved drafts remain untouched. Every hour the backup worker runs pg_dump against public schema including media bytes, encrypts a custom-format dump with AES-256-GCM and posts it to Drive. File format is 12-byte IV, ciphertext and 16-byte tag. Restore by authenticating and decrypting with the separately held key and using pg_restore into a clean database. Requires pg_dump on PATH. The buffered worker rejects snapshots over 128 MiB. Schedule restore drills before relying on backups.

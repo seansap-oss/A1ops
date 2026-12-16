@@ -1,84 +1,28 @@
-# PROJECT.md — Engineering Runbook & Structure
+# Engineering runbook
 
-## 1. Tech Stack
-- **Frontend PWA**: React 18, TypeScript, Vite, Tailwind CSS, Web App Manifest + Service Worker (iOS Safari & Android Chrome standalone PWA).
-- **Backend API**: Node.js, Express, TypeScript, Zod (edge validation), Helmet (security headers), Cookie-based 3-way Auth.
-- **Database & Auth Storage**: PostgreSQL / Supabase with forward-only SQL migrations and Row-Level Security (RLS).
-- **Controlled Android APK**: Capacitor 6 (`apps/mobile-apk`) wrapping the PWA with native Android plugins (Foreground/Background GPS Lock, Audio Recording, Camera QR Scanner, Local SQLite).
+Node 24, TypeScript, Express, Zod, pg and PGlite power apps/api. React, Tailwind and Vite power apps/web. apps/mobile-apk contains the Capacitor 6 wrapper, Gradle project and build guide. The database lives under supabase/migrations. Apply 0001 and 0002 in order on a fresh Supabase database. Existing 0001 installations should apply only 0002.
 
-## 2. Folder Structure
-```text
-D:\Oneapp Ai assistant\
-├── README.md
-├── PRODUCT.md
-├── PROJECT.md
-├── ARCHITECTURE.md
-├── SECURITY.md
-├── setup-a1ops.ps1
-├── supabase/
-│   └── migrations/
-│       └── 0001_initial_schema.sql
-├── apps/
-│   ├── api/                        # Modular monolith backend
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   ├── .env.example
-│   │   └── src/
-│   │       ├── index.ts
-│   │       ├── middleware/
-│   │       │   └── auth.ts
-│   │       ├── schemas/
-│   │       │   └── validation.ts
-│   │       ├── services/
-│   │       │   ├── pricingService.ts
-│   │       │   ├── apkControlService.ts
-│   │       │   └── gstService.ts
-│   │       └── routes/
-│   │           ├── auth.routes.ts
-│   │           ├── devAdmin.routes.ts
-│   │           ├── companyAdmin.routes.ts
-│   │           └── apk.routes.ts
-│   ├── web/                        # Installable PWA + Dual Admin Consoles
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   ├── vite.config.ts
-│   │   ├── index.html
-│   │   ├── public/
-│   │   │   ├── manifest.json
-│   │   │   └── sw.js
-│   │   └── src/
-│   │       ├── main.tsx
-│   │       ├── index.css
-│   │       ├── types/
-│   │       │   └── domain.ts
-│   │       ├── data/
-│   │       │   └── mockSeed.ts
-│   │       ├── components/
-│   │       │   ├── DevSuperAdmin.tsx
-│   │       │   ├── CompanyAdmin.tsx
-│   │       │   └── MobilePwaPreview.tsx
-│   │       └── App.tsx
-│   └── mobile-apk/                 # Separated Controlled Android APK project
-│       ├── package.json
-│       ├── capacitor.config.ts
-│       └── README-APK-BUILD.md
+## Environment
+
+Copy apps/api/.env.example once. PORT defaults to 4000. CORS_ORIGIN is a comma-separated list of exact origins, with the web origin first for OAuth. API_PROXY overrides the Vite upstream. AUTH_ENFORCE=true enables login. NODE_ENV=production forces enforcement. DATABASE_URL selects PostgreSQL, LOCAL_DB overrides the embedded directory. SUPABASE_URL and SUPABASE_ANON_KEY configure managed identity. VITE_API_ORIGIN is the native API base and must never contain secrets.
+
+Optional integration variables belong only on the server. WA_APP_SECRET and WA_VERIFY_TOKEN protect Meta callbacks. CALL_SECRET signs companion callbacks. WA_ACCOUNTS and CALL_ACCOUNTS contain JSON maps from provider account IDs to workspace slugs. WORKER=true enables scheduled jobs in one enforced API process. ENABLE_SENDS=true additionally enables approved delivery. OUTBOUND_ACCOUNTS maps workspace slugs to gmailToken, whatsappToken, phoneId and version. DRIVE_FOLDER, DRIVE_TOKEN and BACKUP_KEY configure encrypted snapshots. Provide a random 32-byte key as 64 hexadecimal characters. Rotate provider tokens outside the app.
+
+## Verify
+
+```powershell
+npm.cmd --prefix apps/api run typecheck
+npm.cmd --prefix apps/web run typecheck
+npm.cmd --prefix apps/api test
+npm.cmd --prefix apps/api run build
+npm.cmd --prefix apps/web run build
+npm.cmd ci --prefix tests
+npm.cmd --prefix tests test
+curl.exe -i http://localhost:5173/health
 ```
 
-## 3. Environment Variables (`apps/api/.env`)
-```env
-PORT=4000
-NODE_ENV=development
-CORS_ORIGIN=http://localhost:5173
-SESSION_SECRET=replace_with_64_char_random_hex
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
-WHATSAPP_API_TOKEN=optional_meta_cloud_api_token
-WHATSAPP_WEBHOOK_SECRET=optional_webhook_hmac_secret
-GOOGLE_DRIVE_BACKUP_FOLDER_ID=optional_drive_folder_id
-```
+Browser checks require Chrome and free ports 4176 and 4177. Tests start isolated in-memory databases. Expect status 200, CSP, HSTS, nosniff and Referrer-Policy. Open all four routes at 360 px and desktop sizes, toggle every theme, refresh, inspect a tenant and test microphone permission. Reserve a part under QR Catalog, complete the repair, approve at POS and inspect the invoice and stock. Test production service worker behavior over HTTPS or localhost with a same-origin API proxy and SPA navigation fallback.
 
-## 4. Verification Checklist Before Deployment
-1. `npm run typecheck` in both `apps/api` and `apps/web`.
-2. Verify `/health` returns `200 OK` without leaking env config.
-3. Confirm security headers (`CSP`, `X-Content-Type-Options`, `Referrer-Policy`, `HSTS`) are active.
-4. Test 360px mobile viewport and iOS Safari "Add to Home Screen" standalone mode.
+## Release gaps
+
+Validate Supabase and provider credentials, role coverage and tenant isolation in staging. Test real Android and iOS hardware, especially permissions, audio formats, cookie handling, offline recovery and background tracking. Native release signing, server-controlled web artifact selection, strong device attestation, full offline media, verified video duration, live traffic, embedded fleet map, two-way Gmail and Calendar sync, general AI and automated transcription remain open. The landing preview illustrates intended behavior. No paid service or filing is connected by default.

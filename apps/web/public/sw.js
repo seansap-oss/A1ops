@@ -1,25 +1,19 @@
-const CACHE_NAME = "a1ops-shell-v1";
-const SHELL_ASSETS = ["/", "/manifest.json", "/icon-192.svg"];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS))
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
-
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
-  );
-});
+const cacheName='a1ops-static-v3'
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(cacheName)
+ const html=await fetch('/app',{cache:'reload'})
+ const assets=[...((await html.clone().text()).matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g))].map(m=>m[1])
+ await cache.addAll([...assets,'/manifest.json','/icon-192.svg'])
+ await cache.put('/app',html)
+ await self.skipWaiting()
+})()))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ for(const key of await caches.keys())if(key.startsWith('a1ops-')&&key!==cacheName)await caches.delete(key)
+ await self.clients.claim()
+})()))
+self.addEventListener('fetch',event=>{
+ const r=event.request,url=new URL(r.url)
+ if(r.method!=='GET'||url.origin!==location.origin)return
+ if(r.mode==='navigate'&&['/','/admin','/company','/app','/landing'].includes(url.pathname))event.respondWith(fetch(r).catch(()=>caches.match('/app')))
+ if(url.pathname.startsWith('/assets/'))event.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(async res=>{if(res.ok)await(await caches.open(cacheName)).put(r,res.clone());return res})))
+})

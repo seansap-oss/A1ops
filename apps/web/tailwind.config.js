@@ -1,17 +1,24 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
+      },
       colors: {
-        steel: {
-          950: "#0B0E13",
-          900: "#12161E",
-          800: "#1B212C",
-          700: "#283140",
-        },
-        ambercore: "#FFB300",
+        canvas: "var(--bg-canvas)",
+        surface: "var(--bg-surface)",
+        elevated: "var(--bg-elevated)",
+        primary: "var(--text-primary)",
+        secondary: "var(--text-secondary)",
+        accent: "var(--accent-brand)",
+        live: "#10B981",
+        alert: "#EF4444",
+      },
+      borderColor: {
+        subtle: "var(--border-subtle)",
       },
     },
   },

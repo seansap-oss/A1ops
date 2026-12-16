@@ -2,10 +2,10 @@
   "name": "A1Ops \u2014 OneApp AI Assistant",
   "short_name": "A1Ops",
   "description": "Multi-Branch Industrial ERP, Field Dispatch, Controlled APK & AI Operations Assistant",
-  "start_url": "/",
+  "start_url": "/app",
   "display": "standalone",
   "background_color": "#0B0E13",
-  "theme_color": "#FFB300",
+  "theme_color": "#050506",
   "orientation": "portrait-primary",
   "icons": [
     {

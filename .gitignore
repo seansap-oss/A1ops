@@ -3,4 +3,13 @@ dist/
 .env
 .DS_Store
 *.log
-apps/mobile-apk/android/
+.local-db/
+.checks/
+*.jks
+*.keystore
+local.properties
+.env.*
+!.env.example
+.vercel/
+*.apk
+*.aab

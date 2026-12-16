@@ -50,7 +50,15 @@ export function evaluateApkHandshake(params: {
     };
   }
 
-  if (compareSemver(params.installedVersion, params.releasePolicy.minApkVersion) < 0) {
+  if (
+    (params.releasePolicy.forceUpdate &&
+      compareSemver(
+        params.installedVersion,
+        params.releasePolicy.latestApkVersion,
+      ) < 0) ||
+    compareSemver(params.installedVersion, params.releasePolicy.minApkVersion) <
+      0
+  ) {
     return {
       allowed: false,
       reason: "APK_VERSION_OUTDATED",
@@ -70,7 +78,10 @@ export function evaluateApkHandshake(params: {
   }
 
   const hasNewer =
-    compareSemver(params.installedVersion, params.releasePolicy.latestApkVersion) < 0;
+    compareSemver(
+      params.installedVersion,
+      params.releasePolicy.latestApkVersion,
+    ) < 0;
 
   return {
     allowed: true,

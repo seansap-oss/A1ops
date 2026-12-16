@@ -1,0 +1,11 @@
+**/.env*
+**/.local-db
+**/node_modules
+**/dist
+**/*.apk
+apps/mobile-apk
+tests
+.checks
+.git
+.vercel
+*.log
