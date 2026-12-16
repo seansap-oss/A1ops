@@ -4,6 +4,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import "./workspace.css";
 
 if ((import.meta as any).env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {

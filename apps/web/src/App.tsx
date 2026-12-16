@@ -5,7 +5,7 @@ import { ThemeMode } from "./components/ThemeSwitcher";
 import { LandingPage } from "./components/LandingPage";
 import { SuperAdminConsole } from "./components/SuperAdminConsole";
 import { CompanyAdminConsole } from "./components/CompanyAdminConsole";
-import { MobilePttApp } from "./components/MobilePttApp";
+import { Workspace } from "./components/Workspace";
 import { LogOut } from "lucide-react";
 function Login() {
   const [mode, set] = useState("Password"),
@@ -79,17 +79,25 @@ function Login() {
 }
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(
-    () => localStorage.a1ops_theme || "black",
+    () => localStorage.desk_theme || "light",
   );
   const [session, set] = useState<any>(null);
   useEffect(() => {
-    document.documentElement.dataset.theme = localStorage.a1ops_theme = theme;
+    localStorage.desk_theme = theme;
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    function apply() {
+      document.documentElement.dataset.theme =
+        theme === "system" ? (media.matches ? "dark" : "light") : theme;
+    }
+    apply();
+    media.addEventListener("change", apply);
     document
       .querySelector("meta[name=theme-color]")
       ?.setAttribute(
         "content",
         getComputedStyle(document.body).backgroundColor,
       );
+    return () => media.removeEventListener("change", apply);
   }, [theme]);
   useEffect(() => {
     if (
@@ -148,12 +156,9 @@ export default function App() {
         </div>
       )}
       {native || path === "/app" || (!dev && !ops) ? (
-        <MobilePttApp
-          {...props}
-          onOpenAdmin={() => location.assign(dev ? "/admin" : "/company")}
-        />
-      ) : path === "/company" || !dev ? (
-        <CompanyAdminConsole {...props} />
+        <Workspace {...props} field dev={dev} />
+      ) : path === "/company" || path === "/manager" || !dev ? (
+        <Workspace {...props} dev={dev} />
       ) : (
         <SuperAdminConsole {...props} />
       )}

@@ -1,3 +1,5 @@
+import { desk } from "./routes/desk.js";
+import { requireAuth } from "./middleware/auth.js";
 import { hooks, deliver } from "./routes/hooks.js";
 import { backup } from "./backup.js";
 import "dotenv/config";
@@ -80,7 +82,7 @@ app.use(cookieParser());
 // Rate limits for auth & APK handshake
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: (req) => req.path === '/me' ? 600 : 30,
+  max: (req) => (req.path === "/me" ? 600 : 30),
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -107,6 +109,7 @@ app.post(
           maxBranches: true,
           billingCycle: true,
           features: true,
+          branding: true,
         }).parse(req.body),
       ),
     ),
@@ -115,6 +118,7 @@ app.post(
 
 app.use("/api/auth", authLimiter, authRouter);
 app.use("/api/dev-admin", devAdminRouter);
+app.route("/api/company/desk").get(requireAuth, desk).post(requireAuth, desk);
 app.use("/api/company", companyAdminRouter);
 app.use("/api/apk", authLimiter, apkRouter);
 
@@ -137,18 +141,16 @@ app.use(
             ? 413
             : 500;
     if (status === 500) console.error(res.locals.requestId, e.code || err.name);
-    res
-      .status(status)
-      .json({
-        message: e.public
-          ? err.message
-          : status === 409
-            ? "Already exists"
-            : status === 400
-              ? "Check your inputs"
-              : "Request failed",
-        requestId: res.locals.requestId,
-      });
+    res.status(status).json({
+      message: e.public
+        ? err.message
+        : status === 409
+          ? "Already exists"
+          : status === 400
+            ? "Check your inputs"
+            : "Request failed",
+      requestId: res.locals.requestId,
+    });
   },
 );
 

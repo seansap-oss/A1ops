@@ -5,6 +5,7 @@
   "outputDirectory": "apps/web/dist",
   "rewrites": [
     {"source": "/landing", "destination": "/index.html"},
+    {"source": "/manager", "destination": "/index.html"},
     {"source": "/company", "destination": "/index.html"},
     {"source": "/admin", "destination": "/index.html"},
     {"source": "/app", "destination": "/index.html"}

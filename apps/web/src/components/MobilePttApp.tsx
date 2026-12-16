@@ -24,6 +24,7 @@ import { ThemeMode, ThemeSwitcher } from "./ThemeSwitcher";
 interface MobilePttAppProps {
   theme: ThemeMode;
   onThemeChange: (mode: ThemeMode) => void;
+  tab?: MobileTab;
   onOpenAdmin?: () => void;
 }
 
@@ -33,12 +34,13 @@ type MobileTab = "radio" | "queue" | "ops";
 export const MobilePttApp: React.FC<MobilePttAppProps> = ({
   theme,
   onThemeChange,
+  tab,
   onOpenAdmin,
 }) => {
   const [branchIdx, setBranchIdx] = useState(0);
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [autoPlaySpeaker, setAutoPlaySpeaker] = useState(true);
-  const [activeTab, setActiveTab] = useState<MobileTab>("radio");
+  const [activeTab, setActiveTab] = useState<MobileTab>(tab || "radio");
   const [pttState, setPttState] = useState<PttState>("IDLE");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
@@ -86,9 +88,7 @@ export const MobilePttApp: React.FC<MobilePttAppProps> = ({
   useEffect(() => {
     const item = unread[0];
     if (autoPlaySpeaker && item && seen.current && seen.current !== item.id) {
-      const player = new Audio(
-        mediaUrl(item.opus_storage_key),
-      );
+      const player = new Audio(mediaUrl(item.opus_storage_key));
       player
         .play()
         .then(() => o.run({ kind: "read", id: item.id }))
@@ -682,35 +682,37 @@ export const MobilePttApp: React.FC<MobilePttAppProps> = ({
       </main>
 
       {/* Clean 3-Tab Bottom Navigation Bar (Safe-Area Bottom) */}
-      <nav className="sticky bottom-0 z-30 pb-safe bg-surface backdrop-blur border-t border-subtle">
-        <div className="grid grid-cols-3 h-14">
-          {[
-            { id: "radio", label: "Radio", icon: Radio },
-            {
-              id: "queue",
-              label: "Queue (" + unread.length + ")",
-              icon: Inbox,
-            },
-            { id: "ops", label: "Fleet/Ops", icon: MapPin },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as MobileTab)}
-                className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                  active ? "text-accent" : "text-secondary hover:text-primary"
-                }`}
-              >
-                <Icon className="w-4 h-4 stroke-[1.5]" />
-                <span className="tabular-nums">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {!tab && (
+        <nav className="sticky bottom-0 z-30 pb-safe bg-surface backdrop-blur border-t border-subtle">
+          <div className="grid grid-cols-3 h-14">
+            {[
+              { id: "radio", label: "Radio", icon: Radio },
+              {
+                id: "queue",
+                label: "Queue (" + unread.length + ")",
+                icon: Inbox,
+              },
+              { id: "ops", label: "Fleet/Ops", icon: MapPin },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as MobileTab)}
+                  className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                    active ? "text-accent" : "text-secondary hover:text-primary"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 stroke-[1.5]" />
+                  <span className="tabular-nums">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </div>
   );
 };

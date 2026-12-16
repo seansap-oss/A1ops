@@ -1,3 +1,4 @@
+import { isPhoto } from "../services/desk.js";
 import { z } from "zod";
 
 export const FeatureFlagsSchema = z.object({
@@ -21,6 +22,17 @@ export const CreateTenantSchema = z.object({
   maxBranches: z.number().int().min(1).max(100),
   pinnedVersion: z.string().min(3).default("v1.0.0-stable"),
   features: FeatureFlagsSchema,
+  branding: z
+    .object({
+      logo: z.string().refine(isPhoto).optional(),
+      accent: z
+        .string()
+        .regex(/^#[a-f0-9]{6}$/i)
+        .optional(),
+      manager: z.boolean().optional(),
+      discount: z.number().int().min(0).max(100).optional(),
+    })
+    .nullish(),
 });
 
 export const ApkHandshakeSchema = z.object({

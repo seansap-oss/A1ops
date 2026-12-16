@@ -1,10 +1,11 @@
+import { initial, scope, change, Desk } from "../../api/src/services/desk";
 // The hosted walkthrough has no connection to a real tenant or session.
 // Keep demo data in this tab and keep microphone and GPS data in memory.
 import { INITIAL_TENANTS, INITIAL_APK_RELEASES } from "./data/mockSeed";
 import { calculateMeteredPrice } from "../../api/src/services/pricingService";
 import { calculateGst } from "../../api/src/services/gstService";
 type Row = Record<string, any>;
-const storeKey = "a1ops-demo-v1";
+const storeKey = "a1ops-demo-v2";
 const branches = [
   "Vic Avenue Hub",
   "Airport Road Store",
@@ -72,6 +73,7 @@ const data: Row =
   JSON.parse(sessionStorage.getItem(storeKey) || "null") || seed;
 const audio: Row[] = [],
   gps: Row[] = [];
+const fixes = new Map<string, { lat: number; lng: number }>();
 const processed = new Map<string, Row>();
 function check(
   ok: unknown,
@@ -251,6 +253,43 @@ function action(a: Row, id: string) {
   return { id };
 }
 export function preview(path: string, a: Row | undefined, key: string) {
+  if (path.startsWith("company/desk")) {
+    const id =
+        new URL(path, location.origin).searchParams.get("tenant") || "ten_1",
+      t = data.tenants.find((t: Row) => t.id === id);
+    check(
+      t && ["active", "trial"].includes(t.planStatus),
+      "Workspace inactive",
+    );
+    const d: Desk =
+      JSON.parse(sessionStorage.getItem("org:" + id) || "null") ||
+      initial(id === "ten_1", t.companyName);
+    const w = {
+      id,
+      name: t.companyName,
+      cap: t.maxStaff,
+      logo: t.branding?.logo || "",
+      accent: t.branding?.accent || "#3259e8",
+      radio: t.features.walkie_talkie_audio,
+      manage: true,
+      full: true,
+      me: "",
+      testing: true,
+    };
+    if (a) change(d, w, a);
+    for (const row of d.log) {
+      if (row.lat != null && row.lng != null)
+        fixes.set(row.id, { lat: row.lat, lng: row.lng });
+      else Object.assign(row, fixes.get(row.id));
+    }
+    sessionStorage.setItem(
+      "org:" + id,
+      JSON.stringify(d, (key, v) =>
+        key === "lat" || key === "lng" ? undefined : v,
+      ),
+    );
+    return scope(d, w);
+  }
   if (path === "auth/me")
     return { testing: true, role: "developer_super_admin" };
   if (path === "company/media") {
@@ -291,6 +330,14 @@ export function preview(path: string, a: Row | undefined, key: string) {
       price: calculateMeteredPrice(a as (typeof INITIAL_TENANTS)[number])
         .cycleTotalInr,
     };
+    const org =
+      JSON.parse(sessionStorage.getItem("org:" + t.id) || "null") ||
+      initial(t.id === "ten_1");
+    check(
+      org.people.filter((p: Row) => p.kind === "person").length <= a.maxStaff,
+      "Staff exceeds seat limit",
+    );
+    if (t.id === "ten_1") data.tenant.enabled_features = a.features;
     data.tenants = [...data.tenants.filter((x: Row) => x.id !== t.id), t];
   } else if (path === "company/action") result = action(a, id);
   else check(false);

@@ -1,3 +1,4 @@
+import { Photo } from "./DeskUi";
 import { useEffect, useState } from "react";
 import {
   LayoutGrid,
@@ -110,6 +111,9 @@ export function SuperAdminConsole({
       report(e.message);
     }
   };
+  const branding = selectedTenant?.branding || {};
+  const brand = (patch: TenantCompany["branding"]) =>
+    edit((t) => t && { ...t, branding: { ...t.branding, ...patch } });
   const active = tenants.filter((t) => t.planStatus === "active");
   const items = tenants.filter((t) =>
     (t.companyName + t.ownerEmail + t.slug)
@@ -125,7 +129,7 @@ export function SuperAdminConsole({
         >
           <BrandMark />
         </a>
-        <div className="micro px-6 mt-8 mb-3">Mission Control</div>
+        <div className="micro px-6 mt-8 mb-3">A1Ops</div>
         <nav className="px-3">
           {sections.map((name, i) => {
             const Icon = [
@@ -200,7 +204,7 @@ export function SuperAdminConsole({
           <div className="flex items-center gap-6">
             <span className="hidden sm:flex items-center gap-2 text-xs text-secondary">
               <i className={"dot " + (error ? "bg-alert" : "bg-live")} />
-              {error ? "Check connection" : "API connected"}
+              {error ? "Check connection" : "Workspace ready"}
             </span>
             <ThemeSwitcher theme={theme} onChange={onThemeChange} />
           </div>
@@ -405,6 +409,64 @@ export function SuperAdminConsole({
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+              {selectedTenant.id && (
+                <a
+                  className="control"
+                  href={"/company?tenant=" + selectedTenant.id}
+                >
+                  Open saved workspace →
+                </a>
+              )}
+              <details open className="stack">
+                <summary>Branding and access</summary>
+                <label>
+                  Company logo
+                  <Photo set={(logo) => brand({ logo })} />
+                </label>
+                {branding.logo && (
+                  <button onClick={() => brand({ logo: "" })}>
+                    <img className="face" src={branding.logo} />
+                    Remove logo
+                  </button>
+                )}
+                <label>
+                  Theme
+                  <select
+                    value={branding.accent || "#3259e8"}
+                    onChange={(e) => brand({ accent: e.target.value })}
+                  >
+                    <option value="#3259e8">Cobalt</option>
+                    <option value="#06795e">Emerald</option>
+                    <option value="#7051cc">Violet</option>
+                    <option value="#b74a1f">Copper</option>
+                  </select>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={branding.manager !== false}
+                    onChange={(e) => brand({ manager: e.target.checked })}
+                  />{" "}
+                  Manager desk enabled
+                </label>
+                <label>
+                  Package discount (%)
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={branding.discount || 0}
+                    onChange={(e) =>
+                      brand({
+                        discount: Math.max(
+                          0,
+                          Math.min(100, Math.round(+e.target.value)),
+                        ),
+                      })
+                    }
+                  />
+                </label>
+              </details>
               <div className="stack">
                 {(
                   [
@@ -570,7 +632,11 @@ export function SuperAdminConsole({
                         onClick={() => toggleFeature(selectedTenant, key)}
                         className="w-full px-3 py-2.5 flex items-center justify-between hover:bg-elevated/50"
                       >
-                        <span className="font-mono text-[11px]">{key}</span>
+                        <span className="font-mono text-[11px]">
+                          {key === "walkie_talkie_audio"
+                            ? "Push to talk"
+                            : key.replaceAll("_", " ")}
+                        </span>
                         <span
                           className={`w-4 h-4 rounded border flex items-center justify-center ${
                             on

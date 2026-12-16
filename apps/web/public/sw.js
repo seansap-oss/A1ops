@@ -1,4 +1,4 @@
-const cacheName='a1ops-static-v3'
+const cacheName='a1ops-static-v4'
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
  const html=await fetch('/app',{cache:'reload'})
@@ -14,6 +14,6 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 self.addEventListener('fetch',event=>{
  const r=event.request,url=new URL(r.url)
  if(r.method!=='GET'||url.origin!==location.origin)return
- if(r.mode==='navigate'&&['/','/admin','/company','/app','/landing'].includes(url.pathname))event.respondWith(fetch(r).catch(()=>caches.match('/app')))
+ if(r.mode==='navigate'&&['/','/admin','/company','/manager','/app','/landing'].includes(url.pathname))event.respondWith(fetch(r).catch(()=>caches.match('/app')))
  if(url.pathname.startsWith('/assets/'))event.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(async res=>{if(res.ok)await(await caches.open(cacheName)).put(r,res.clone());return res})))
 })

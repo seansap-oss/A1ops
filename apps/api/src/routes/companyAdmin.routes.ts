@@ -32,8 +32,8 @@ router.use((req, res, next) => {
       t &&
         (
           await query(
-            "select id from tenants where id=$1 and plan_status in ('active','trial') and (subscription_expires_at is null or subscription_expires_at>now())",
-            [t],
+            "select id from tenants where id=$1 and ($2::text <> 'ops_manager' or coalesce(enabled_features->'branding'->>'manager','true') <> 'false') and plan_status in ('active','trial') and (subscription_expires_at is null or subscription_expires_at>now())",
+            [t, r.user!.role],
           )
         ).length,
     );
@@ -125,7 +125,7 @@ router.get(
         ? await q("select * from gst_monthly_filings where tenant_id=$1")
         : [],
       events: await q(
-        "select * from operations where tenant_id=$1 " +
+        "select * from operations where tenant_id=$1 and kind<>'desk' " +
           (manager ? "" : "and kind in ('task','transfer','audit')") +
           " order by created_at desc limit 300",
       ),

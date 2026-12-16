@@ -45,7 +45,12 @@ try {
   ])
     assert(health.headers.has(k));
   if (process.argv.includes("--secure")) {
-    for (const path of ["dev-admin/tenants", "company/state", "auth/me"])
+    for (const path of [
+      "company/desk",
+      "dev-admin/tenants",
+      "company/state",
+      "auth/me",
+    ])
       await request(path, undefined, "k", 401);
     await request(
       "auth/login",
@@ -56,6 +61,47 @@ try {
     console.log("Auth enforcement, forged cookie rejection and headers passed");
   } else {
     const state = () => request("company/state");
+    {
+      const desk = await request("company/desk");
+      assert.equal(desk.people.length, 42);
+      assert(!(await state()).events.some((e) => e.kind === "desk"));
+      await request(
+        "company/desk",
+        { version: 0, kind: "save", node: { ...desk.people[0], parent: "p1" } },
+        "cycle",
+        409,
+      );
+      const move = {
+        version: 0,
+        kind: "move",
+        points: [{ id: "root", x: -1350, y: 5000 }],
+      };
+      await request("company/desk", move);
+      assert.equal((await request("company/desk")).people[0].x, -1350);
+      await request("company/desk", move, "stale", 409);
+      const { scope, change } = await import("../src/services/desk.ts");
+      const worker = {
+        ...desk.workspace,
+        full: false,
+        manage: false,
+        me: "p1",
+      };
+      assert.equal(scope(desk, worker).people.length, 1);
+      assert.equal(scope(desk, worker).people[0].pay, 0);
+      assert.throws(() => change(desk, worker, move));
+      const update = {
+        version: 0,
+        kind: "update",
+        person: "p1",
+        job: "j1",
+        status: "Completed",
+        text: "Done",
+      };
+      assert.throws(() => change(desk, worker, update));
+      change(desk, worker, { ...update, lat: 24.8, lng: 93.9 });
+      assert.equal(desk.log[0].lat, 24.8);
+      console.log("Hierarchy, conflicts, scope and GPS passed");
+    }
     const run = (...args) => request("company/action", ...args);
     const s = await state(),
       p = s.parts[0],

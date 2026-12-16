@@ -20,7 +20,7 @@ export interface TenantCompany {
   apkLoginEnabled: boolean;
   maxStaff: number;
   maxBranches: number;
-  features: FeatureFlags;
+  features: FeatureFlags;branding?:{logo?:string,accent?:string,manager?:boolean,discount?:number};
 }
 
 export interface ApkRelease {

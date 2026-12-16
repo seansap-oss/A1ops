@@ -73,47 +73,6 @@ export const CompanyAdminConsole: React.FC<CompanyAdminProps> = ({
 
   return (
     <div className="min-h-screen bg-canvas text-primary flex flex-col">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 h-14 px-6 border-b border-subtle bg-surface backdrop-blur flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <BrandMark />
-          <div className="hidden md:flex items-center gap-1 rounded-md border border-subtle bg-canvas p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => onNavigate("/admin")}
-              className="px-2.5 py-1 rounded text-secondary hover:text-primary"
-            >
-              Super Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("/company")}
-              className="px-2.5 py-1 rounded bg-elevated text-primary font-medium"
-            >
-              Company ERP
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("/app")}
-              className="px-2.5 py-1 rounded text-secondary hover:text-primary"
-            >
-              Mobile Field App
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("/landing")}
-              className="px-2.5 py-1 rounded text-secondary hover:text-primary"
-            >
-              Landing
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <ThemeSwitcher theme={theme} onChange={onThemeChange} />
-        </div>
-      </header>
-
       <div className="flex-1 flex flex-col lg:flex-row">
         {/* Left Sidebar: Branches & Modules */}
         <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-subtle bg-surface p-4 space-y-5">

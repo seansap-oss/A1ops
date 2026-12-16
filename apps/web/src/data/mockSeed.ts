@@ -4,14 +4,14 @@ export const INITIAL_TENANTS: TenantCompany[] = [
   {
     id: "ten_1",
     slug: "heavy-parts-co",
-    companyName: "Heavy Parts & Fleet Co.",
+    companyName: "Eastern Motors",
     ownerEmail: "ops@heavyparts.example",
     billingCycle: "monthly",
     planStatus: "active",
     pinnedVersion: "v1.0.0-stable",
     apkVersionAssigned: "1.0.2",
     apkLoginEnabled: true,
-    maxStaff: 24,
+    maxStaff: 42,
     maxBranches: 4,
     features: {
       gps_lock_fleet: true,

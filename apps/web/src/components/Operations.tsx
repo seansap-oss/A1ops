@@ -150,7 +150,7 @@ export function Capture({
     />
   );
 }
-function Scanner({ done }: { done: (s: string) => void }) {
+export function Scanner({ done }: { done: (s: string) => void }) {
   const video = useRef<HTMLVideoElement>(null),
     [error, report] = useState("");
   useEffect(() => {
@@ -170,7 +170,7 @@ function Scanner({ done }: { done: (s: string) => void }) {
         stop = () => control.stop();
         if (stopped) stop();
       })
-      .catch(() => report("Camera unavailable. Enter the SKU manually."));
+      .catch(() => report("Camera unavailable. Check camera permission."));
     return () => {
       stopped = true;
       stop();

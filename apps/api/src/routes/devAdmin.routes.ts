@@ -11,7 +11,7 @@ devAdminRouter.get(
   "/tenants",
   handle(async (_, res) => {
     const tenants = await query(
-      `select t.id,slug,company_name "companyName",owner_email "ownerEmail",billing_cycle "billingCycle",plan_status "planStatus",max_staff "maxStaff",max_branches "maxBranches",enabled_features features,version_tag "pinnedVersion",latest_apk_version "apkVersionAssigned",apk_login_enabled "apkLoginEnabled",custom_build_requested "requested",computed_price_inr::float price from tenants t left join release_versions r on r.id=pinned_release_id order by t.created_at desc,company_name`,
+      `select t.id,slug,company_name "companyName",owner_email "ownerEmail",billing_cycle "billingCycle",plan_status "planStatus",max_staff "maxStaff",max_branches "maxBranches",enabled_features-'branding' features,enabled_features->'branding' branding,version_tag "pinnedVersion",latest_apk_version "apkVersionAssigned",apk_login_enabled "apkLoginEnabled",custom_build_requested "requested",computed_price_inr::float price from tenants t left join release_versions r on r.id=pinned_release_id order by t.created_at desc,company_name`,
     );
     const releases = await query(
       'select version_tag tag,channel,latest_apk_version version,min_apk_version "minRequired",apk_download_url "downloadUrl",force_apk_update "forceUpdate",release_notes notes,apk_sha256 sha from release_versions order by channel desc',
@@ -41,14 +41,14 @@ devAdminRouter.post(
       t.maxBranches,
       t.billingCycle,
       t.planStatus,
-      JSON.stringify(t.features),
+      JSON.stringify({ ...t.features, branding: t.branding }),
       calculateMeteredPrice(t).cycleTotalInr,
       t.pinnedVersion,
       t.apkLoginEnabled,
     ];
     const result = t.id
       ? await query(
-          `update tenants set slug=$1,company_name=$2,owner_email=$3,max_staff=$4,max_branches=$5,billing_cycle=$6,plan_status=$7,enabled_features=$8,computed_price_inr=$9,pinned_release_id=r.id,apk_login_enabled=$11,subscription_expires_at=case when $7='active' and plan_status='trial' then null else subscription_expires_at end,updated_at=now() from release_versions r where r.version_tag=$10 and tenants.id=$12 and $5 >= (select count(*) from branches where tenant_id=$12) and $4 >= (select count(*) from users where tenant_id=$12 and is_active) returning tenants.id`,
+          `update tenants set slug=$1,company_name=$2,owner_email=$3,max_staff=$4,max_branches=$5,billing_cycle=$6,plan_status=$7,enabled_features=$8,computed_price_inr=$9,pinned_release_id=r.id,apk_login_enabled=$11,subscription_expires_at=case when $7='active' and plan_status='trial' then null else subscription_expires_at end,updated_at=now() from release_versions r where r.version_tag=$10 and tenants.id=$12 and $5 >= (select count(*) from branches where tenant_id=$12) and $4 >= (select count(*) from operations o cross join lateral jsonb_array_elements(o.data->'people') p where o.tenant_id=$12 and o.kind='desk' and p->>'kind'='person') and $4 >= (select count(*) from users where tenant_id=$12 and is_active) returning tenants.id`,
           [...args, t.id],
         )
       : await query(

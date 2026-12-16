@@ -46,11 +46,14 @@ const api = start("api", ["dist/index.js"]),
     });
     for (const route of ["admin", "landing", "company", "app"]) {
       await p.goto("http://127.0.0.1:4177/" + route);
-      for (const mode of ["Dark", "Light", "Black"]) {
-        await p.getByLabel(mode, { exact: true }).click();
+      for (const mode of ["Dark", "Light", "System"]) {
+        await p
+          .getByLabel("Color theme")
+          .first()
+          .selectOption(mode.toLowerCase());
         await p.waitForFunction(
           (m) => document.documentElement.dataset.theme === m,
-          mode.toLowerCase(),
+          mode === "System" ? "light" : mode.toLowerCase(),
         );
         assert.equal(
           await p.evaluate(() => document.documentElement.scrollWidth),
@@ -59,11 +62,12 @@ const api = start("api", ["dist/index.js"]),
       }
       console.log(route, "3 themes and mobile width passed");
     }
+
+    await p.getByText("Fleet", { exact: true }).last().click();
     await p.getByText("Share duty location").click();
-    await p.getByText("Fleet/Ops").click();
     await p.getByText("Tasks locked", { exact: false }).waitFor();
     console.log("GPS denied, tasks locked");
-    await p.getByText("Radio", { exact: true }).click();
+    await p.getByText("Radio", { exact: true }).last().click();
     const talk = async () => {
       await p.getByText("Hold to Talk").hover();
       await p.mouse.down();
@@ -77,11 +81,39 @@ const api = start("api", ["dist/index.js"]),
     await talk();
     await p.getByText("Dispatch audio").click();
     await p.waitForTimeout(700);
-    await p.getByText("Queue (").click();
+    await p.getByText("Queue", { exact: true }).last().click();
     await p.locator("audio").waitFor();
     await p.locator("audio").evaluate((a) => a.play());
     console.log("Opus upload, dispatch and playback passed");
     await p.goto("http://127.0.0.1:4177/company");
+    await p.locator(".dock").getByText("Staff").click();
+    await p.locator(".orgbox").first().waitFor();
+    assert.equal(await p.locator(".orgbox").count(), 42);
+    await p.getByText("Add box").click();
+    await p.getByLabel("name", { exact: true }).fill("Clinic");
+    await p.getByText("Save changes").click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    await p.reload();
+    await p.getByText("List", { exact: true }).click();
+    await p
+      .locator(".directory button")
+      .filter({ hasText: "Clinic" })
+      .first()
+      .waitFor();
+    console.log("Hierarchy persisted");
+    await p.locator(".directory button").filter({ hasText: "Clinic" }).click();
+    await p.getByText("Add person").click();
+    await p.getByLabel("name", { exact: true }).fill("Tester");
+    await p.getByText("Save changes").click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    await p.locator(".split").getByText("Assign job").click();
+    await p.locator("input[name=title]").fill("Site test");
+    await p.locator("input[name=place]").fill("Clinic");
+    await p.getByText("Save job").click();
+    await p.getByText("Site test").first().waitFor();
+    console.log("Assignment passed");
+    await p.getByLabel("Menu", { exact: true }).click();
+    await p.getByText("Inventory, POS & finance").click();
     await p.getByText("QR Catalog", { exact: false }).click();
     await p.getByLabel("Customer / machine").fill("Test machine");
     await p.getByText("Reserve on job card").click();

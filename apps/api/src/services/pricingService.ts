@@ -13,6 +13,7 @@ export interface PricingInput {
   maxBranches: number;
   billingCycle: BillingCycle;
   features: FeatureFlags;
+  branding?: { discount?: number } | null;
 }
 
 export interface PricingBreakdown {
@@ -70,6 +71,14 @@ export function calculateMeteredPrice(input: PricingInput): PricingBreakdown {
     },
   );
 
+  const discount = input.branding?.discount;
+  if (discount && Number.isInteger(discount) && discount > 0 && discount <= 100)
+    lineItems.push({
+      label: "Workspace discount",
+      amountInr: -Math.round(
+        (lineItems.reduce((n, x) => n + x.amountInr, 0) * discount) / 100,
+      ),
+    });
   const monthlySubtotalInr = lineItems.reduce(
     (sum, item) => sum + item.amountInr,
     0,
