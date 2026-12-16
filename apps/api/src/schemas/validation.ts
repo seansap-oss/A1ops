@@ -1,0 +1,43 @@
+import { z } from "zod";
+
+export const FeatureFlagsSchema = z.object({
+  gps_lock_fleet: z.boolean().default(false),
+  walkie_talkie_audio: z.boolean().default(false),
+  whatsapp_cloud_api: z.boolean().default(false),
+  ai_voice_assistant: z.boolean().default(false),
+  gst_nil_filing: z.boolean().default(true),
+});
+
+export const CreateTenantSchema = z.object({
+  slug: z.string().min(2).max(40).regex(/^[a-z0-9-]+$/),
+  companyName: z.string().min(2).max(100),
+  ownerEmail: z.string().email(),
+  billingCycle: z.enum(["weekly", "monthly", "yearly"]),
+  maxStaff: z.number().int().min(1).max(500),
+  maxBranches: z.number().int().min(1).max(100),
+  pinnedVersion: z.string().min(3).default("v1.0.0-stable"),
+  features: FeatureFlagsSchema,
+});
+
+export const ApkHandshakeSchema = z.object({
+  tenantSlug: z.string().min(2),
+  deviceUuid: z.string().min(8),
+  installedVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+  gpsEnabled: z.boolean(),
+});
+
+export const GstCalculateSchema = z.object({
+  taxableAmountInr: z.number().min(0),
+  gstRatePct: z.number().min(0).max(28),
+  isInterState: z.boolean().default(false),
+  isNilMonth: z.boolean().default(false),
+});
+
+export const LoginPasswordSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+});
+
+export const OtpRequestSchema = z.object({
+  identifier: z.string().min(5),
+});
