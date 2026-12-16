@@ -1,7 +1,7 @@
 import {
   calculateMeteredPrice,
   type PricingInput,
-} from "../apps/api/src/services/pricingService";
+} from "../apps/api/src/services/pricingService.js";
 export default function handler(
   req: { method: string; body: PricingInput },
   res: { status: (code: number) => { json: (data: unknown) => void } },
