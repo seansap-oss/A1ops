@@ -1,3 +1,16 @@
+function requestedPage() {
+  try {
+    return decodeURIComponent(location.hash.slice(1)) || "Dashboard";
+  } catch {
+    return "Dashboard";
+  }
+}
+import { Worker, Reports } from "./Worker";
+import { Access, Storage, Share, useArchive } from "./Manager";
+import { Notices, Summary, Announcements, Push } from "./Notices";
+import { Chat } from "./Chat";
+import { can, basic } from "../../../api/src/services/desk";
+import { Wallet, MessageCircle, Ellipsis } from "lucide-react";
 import { Planner } from "./Planner";
 import { occurs } from "../../../api/src/services/desk";
 import { useEffect, useState } from "react";
@@ -91,20 +104,23 @@ export function Workspace(props: Props) {
 function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
   const w = source.workspace,
     field = props.field || !w.manage;
-  const [requested, set] = useState(location.hash.slice(1) || "Dashboard"),
+  const [requested, set] = useState(requestedPage()),
     [menu, show] = useState(false),
     [job, openJob] = useState<Job>(),
     [draft, edit] = useState<Partial<Job>>(),
     [branch, filter] = useState(""),
     [who, choose] = useState(
-      source.people.find((p) => p.id === "p1")?.id ||
+      source.people.find(
+        (p) => p.id === new URLSearchParams(location.search).get("person"),
+      )?.id ||
+        source.people.find((p) => p.id === "p1")?.id ||
         source.people.find((p) => p.kind === "person")?.id ||
         "",
     ),
     [notice, warn] = useState(""),
     [alerts, settings] = useState(false);
   useEffect(() => {
-    const sync = () => set(location.hash.slice(1) || "Dashboard");
+    const sync = () => set(requestedPage());
     addEventListener("hashchange", sync);
     return () => removeEventListener("hashchange", sync);
   }, []);
@@ -116,6 +132,9 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
   };
   const staff = source.people.filter((p) => p.kind === "person"),
     me = w.testing && field ? who : w.me;
+  const archive = useArchive(
+    field ? { ...source, workspace: { ...w, full: false } } : source,
+  );
   const d = {
     ...source,
     people: source.people.filter((p) => !field || p.id === me),
@@ -138,36 +157,56 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
     time = "09:00",
     activity = "Job",
   ) =>
-    staff.length === 0
-      ? go("Staff")
+    !can(w, "Jobs")
+      ? go("Summary")
       : edit({ person, branch, date, time, activity });
-  const tools = { d, send, assign, open: openJob };
-  const fieldTabs = [
-    "Dashboard",
-    "Jobs",
-    ...(w.radio && !tenant ? ["Radio", "Queue"] : []),
-    "Fleet",
-  ];
-  const tabs = field
-    ? [...fieldTabs, "Calendar"]
+  function showJob(j: Job) {
+    if (!j.person && !field) edit(j);
+    else openJob(j);
+  }
+  const tools = { d, send, assign, open: showJob };
+  const grant = source.grants?.find((x) => x.person === me);
+  const enabled = (key: string) =>
+    w.testing
+      ? (grant?.modules || [...basic, "Fleet"]).includes(key)
+      : can(w, key);
+  const fieldTabs = ["Jobs", "Calendar", "Chat", "My pay"]
+    .filter(enabled)
+    .concat("More");
+  const extras = ["Hours", "History", "GPS", "Reports", "Hierarchy", "Fleet"]
+    .filter(enabled)
+    .concat(w.radio && !tenant && enabled("Radio") ? ["Radio", "Queue"] : [], [
+      "Announcements",
+      "Summary",
+      "Updates",
+    ]);
+  const main = field
+    ? fieldTabs
     : [
         "Dashboard",
         "Jobs",
         "Calendar",
         "Staff",
-        w.full ? "Payroll" : "Attendance",
+        w.full || can(w, "Team payroll") ? "Payroll" : "Attendance",
         "Fleet",
         "ERP",
+        "Access",
+      ].filter((k) => can(w, k === "Payroll" ? "Team payroll" : k));
+  const tabs = field
+    ? [...main, ...extras]
+    : [
+        ...main,
+        ...["Chat", "Reports"].filter((k) => can(w, k)),
+        "Summary",
+        "Announcements",
+        ...(w.full ? ["Storage"] : []),
       ];
-  const tab =
-    tabs.includes(requested) || (requested === "ERP" && !field && !tenant)
-      ? requested
-      : "Dashboard";
+  const tab = tabs.includes(requested) ? requested : tabs[0];
   const radio =
     ["Radio", "Queue", "Fleet"].includes(tab) &&
     !tenant &&
     (w.radio || tab === "Fleet");
-  const current = d.jobs.find((j) => !complete(j.status));
+
   const active = d.jobs.find((j) => j.id === job?.id);
   useEffect(() => {
     function tick() {
@@ -224,6 +263,11 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
       className={"desk " + (field ? "field" : "")}
       style={{ "--accent-brand": w.accent } as React.CSSProperties}
     >
+      <Notices
+        d={field ? { ...d, workspace: { ...w, manage: false } } : source}
+        go={go}
+        who={field ? me : w.me}
+      />
       <header className="top">
         <div className="bar">
           <button
@@ -245,7 +289,7 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
             <ChevronDown size={14} />
           </button>
           <nav>
-            {tabs.map((s) => (
+            {main.map((s) => (
               <button
                 key={s}
                 className={tab === s ? "current" : ""}
@@ -254,10 +298,13 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
                 {s}
               </button>
             ))}
-            <button className="cluster" onClick={() => show(!menu)}>
-              More <ChevronDown size={14} />
-            </button>
+            {!field && (
+              <button className="cluster" onClick={() => show(!menu)}>
+                More <ChevronDown size={14} />
+              </button>
+            )}
           </nav>
+          <Share label={tab} />{" "}
           <button aria-label="Reminders" onClick={() => settings(true)}>
             <Bell size={19} />
           </button>
@@ -285,7 +332,7 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
                 {s}
               </button>
             ))}
-            {!field && !tenant && (
+            {!field && !tenant && tabs.includes("ERP") && (
               <>
                 <small>Company ERP</small>
                 <button onClick={() => go("ERP")}>
@@ -296,9 +343,10 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
             <small>Workspace</small>
             {w.manage && (
               <a href={(field ? "/company" : "/app") + suffix}>
-                {field ? "Manager desk" : "Field app"}
+                {field ? "Manager desk" : "Worker Lite"}
               </a>
             )}
+
             {props.dev && <a href="/admin">Super Admin</a>}
             <a href="/landing">Landing page</a>
           </div>
@@ -355,26 +403,29 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
                   ))}
                 </select>
               )}
-              {!field && (
-                <>
-                  <select
-                    aria-label="Branch"
-                    value={branch}
-                    onChange={(e) => filter(e.target.value)}
-                  >
-                    <option value="">All branches</option>
-                    {branches.map((b) => (
-                      <option key={b}>{b}</option>
-                    ))}
-                  </select>
-                  {["Dashboard", "Jobs"].includes(tab) && (
-                    <button className="primary" onClick={() => assign()}>
-                      <Plus size={17} />
-                      Assign job
-                    </button>
-                  )}
-                </>
-              )}
+              {!field &&
+                ["Dashboard", "Jobs", "Staff", "Payroll", "Fleet"].includes(
+                  tab,
+                ) && (
+                  <>
+                    <select
+                      aria-label="Branch"
+                      value={branch}
+                      onChange={(e) => filter(e.target.value)}
+                    >
+                      <option value="">All branches</option>
+                      {branches.map((b) => (
+                        <option key={b}>{b}</option>
+                      ))}
+                    </select>
+                    {can(w, "Jobs") && ["Dashboard", "Jobs"].includes(tab) && (
+                      <button className="primary" onClick={() => assign()}>
+                        <Plus size={17} />
+                        Assign job
+                      </button>
+                    )}
+                  </>
+                )}
             </div>
           </div>
         )}
@@ -383,46 +434,62 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
             {notice} ×
           </button>
         )}
-        {tab === "Dashboard" &&
-          (field ? (
-            <div className="stack">
-              {current ? (
-                <section className="next stack">
-                  <span>
-                    UP NEXT · {current.time} · {current.date}
-                  </span>
-                  <h1>{current.title}</h1>
-                  <p>
-                    {current.place} · {current.branch}
-                  </p>
-                  <button className="control" onClick={() => openJob(current)}>
-                    Job details &amp; update →
-                  </button>
-                </section>
-              ) : (
-                <p>No pending jobs.</p>
-              )}
-              <div className="pair">
-                <button className="control" onClick={() => go("Calendar")}>
-                  <Calendar size={18} />
-                  My roster
-                </button>
-                {w.radio && !tenant && (
-                  <button className="primary" onClick={() => go("Radio")}>
-                    <Radio size={18} />
-                    Push to talk
-                  </button>
-                )}
-              </div>
-              <section className="sheet">
-                <h2>My jobs</h2>
-                <Table d={d} jobs={d.jobs} open={openJob} />
-              </section>
-              <Feed d={d} />
-            </div>
-          ) : (
-            <Overview {...tools} go={go} />
-          ))}
+        {tab === "Dashboard" && <Overview {...tools} go={go} />}
+        {field && (
+          <Worker
+            key={tab + me}
+            {...tools}
+            who={me}
+            go={go}
+            tab={tab}
+            menus={tabs}
+          />
+        )}
+        {tab === "Reports" && (
+          <Reports d={d} send={send} who={field ? me : ""} />
+        )}
+        {tab === "Chat" && (
+          <Chat
+            key={me}
+            d={d}
+            send={send}
+            who={field ? me : w.full ? "office" : me}
+          />
+        )}
+        {tab === "Hierarchy" && (
+          <Hierarchy
+            {...tools}
+            d={{
+              ...source,
+              people: source.people.map((x) => ({ ...x, pay: 0, account: "" })),
+              workspace: { ...w, full: false, manage: false },
+            }}
+          />
+        )}
+        {tab === "Access" && <Access d={source} send={send} assign={assign} />}
+        {tab === "Announcements" && (
+          <Announcements
+            d={
+              field
+                ? {
+                    ...d,
+                    workspace: { ...w, manage: false },
+                    bulletins: source.bulletins?.filter(
+                      (b) =>
+                        b.target === "all" ||
+                        b.target === me ||
+                        b.target === "dept:" + d.people[0]?.department,
+                    ),
+                  }
+                : source
+            }
+            send={send}
+          />
+        )}
+        {tab === "Storage" && (
+          <Storage d={source} send={send} archive={archive} />
+        )}
+        {tab === "Summary" && <Summary d={d} open={showJob} />}
         {tab === "Staff" && !field && <Hierarchy {...tools} />}
         {tab === "Calendar" && (
           <Planner
@@ -431,7 +498,7 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
             {...{ branch, branches, filter, holidays }}
           />
         )}
-        {(tab === "Jobs" ||
+        {((!field && tab === "Jobs") ||
           (!field && ["Payroll", "Attendance"].includes(tab))) && (
           <Schedule key={tab} {...tools} tab={tab} />
         )}
@@ -454,18 +521,22 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
         )}
       </main>
       <nav className="dock">
-        {(field ? fieldTabs : tabs.slice(0, 4)).map((s) => {
-          const Icon = (
-            {
-              Dashboard: Home,
-              Jobs: ClipboardList,
-              Radio,
-              Queue: List,
-              Fleet: Truck,
-              Calendar,
-              Staff: List,
-            } as Record<string, typeof Home>
-          )[s];
+        {(field ? fieldTabs : main.slice(0, 4)).map((s) => {
+          const Icon =
+            (
+              {
+                Dashboard: Home,
+                Chat: MessageCircle,
+                "My pay": Wallet,
+                More: Ellipsis,
+                Jobs: ClipboardList,
+                Radio,
+                Queue: List,
+                Fleet: Truck,
+                Calendar,
+                Staff: List,
+              } as Record<string, typeof Home>
+            )[s] || List;
           return (
             <button
               key={s}
@@ -500,14 +571,16 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
                 {n} minutes before
               </label>
             ))}
-            {"Notification" in window && (
-              <button
-                className="control"
-                onClick={() => Notification.requestPermission()}
-              >
-                Enable notifications
-              </button>
-            )}
+            <Push d={d} />
+            <button
+              className="ink"
+              onClick={() => {
+                settings(false);
+                go("Announcements");
+              }}
+            >
+              Notice board
+            </button>
           </div>
         </Modal>
       )}
@@ -560,8 +633,8 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
             </div>
             <label>
               Staff member
-              <select name="person" required defaultValue={draft.person}>
-                <option value="">Choose staff</option>
+              <select name="person" defaultValue={draft.person}>
+                <option value="">Unassigned · manager queue</option>
                 {staff.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} · {p.department}

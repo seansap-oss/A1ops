@@ -74,7 +74,20 @@ export type Entry = {
   lat?: number;
   lng?: number;
 };
+export type Slip = {
+  person: string;
+  month: string;
+  base: number;
+  extra: number;
+  deductions: number;
+};
 export type Desk = {
+  slips?: Slip[];
+  grants?: Grant[];
+  bulletins?: Bulletin[];
+  messages?: Message[];
+  contacts?: { id: string; name: string }[];
+  storage?: StoragePlan;
   reminders?: Reminder[];
   brands?: string[];
   mapping?: Record<string, string>;
@@ -87,6 +100,13 @@ export type Desk = {
   version: number;
 };
 export type Workspace = {
+  modules?: string[];
+  managerLimit?: number;
+  managersEnabled?: boolean;
+  personalPay?: number;
+  pushKey?: string;
+  syncStatus?: string;
+  morning?: string;
   user?: string;
   locations?: LocationRow[];
   limit?: number;
@@ -389,27 +409,457 @@ export function colors(people: Staff[]) {
   }
   return people.map((p) => ({ ...p, tint: resolve(p) }));
 }
+export const basic = [
+  "Jobs",
+  "Calendar",
+  "Chat",
+  "My pay",
+  "Hours",
+  "History",
+  "GPS",
+  "Reports",
+  "Radio",
+];
+export const modules = [
+  ...basic,
+  "Fleet",
+  "Hierarchy",
+  "Dashboard",
+  "Staff",
+  "Attendance",
+  "ERP",
+  "Announcements",
+  "Access",
+  "Team payroll",
+];
+export type Grant = { person: string; manager: boolean; modules: string[] };
+export type Bulletin = {
+  id: string;
+  text: string;
+  start: string;
+  end: string;
+  mode: string;
+  color: string;
+  target: string;
+};
+export type Message = {
+  id: string;
+  from: string;
+  to: string;
+  text: string;
+  audio?: string;
+  at: string;
+};
+export type StoragePlan = {
+  minutes: number;
+  google: string;
+  microsoft: string;
+  morning: string;
+};
+export const defaults: StoragePlan = {
+  minutes: 60,
+  google: "",
+  microsoft: "",
+  morning: "08:00",
+};
+export const can = (w: Workspace, key: string) =>
+  w.full ||
+  !!w.modules?.includes(key) ||
+  (!w.modules && (basic.includes(key) || w.manage));
+export function applyAccess(d: Desk, w: Workspace) {
+  const grant = d.grants?.find((g) => g.person === w.me);
+  if (w.full) return;
+  if (grant) {
+    w.manage = grant.manager && w.managersEnabled !== false;
+    w.modules = grant.modules;
+  } else
+    w.modules = w.manage
+      ? modules.filter((x) => !["Team payroll"].includes(x))
+      : basic;
+  if (w.managersEnabled === false) w.manage = false;
+  if (!w.manage)
+    w.modules = w.modules?.filter(
+      (x) =>
+        ![
+          "Access",
+          "Dashboard",
+          "Team payroll",
+          "Staff",
+          "Announcements",
+          "ERP",
+          "Attendance",
+        ].includes(x),
+    );
+}
+export function daily(d: Pick<Desk, "jobs" | "log">, date = today()) {
+  const yesterday = shift(date, -1);
+  const groups = [
+    [
+      "Pending",
+      d.jobs.filter((j) => j.person && !complete(j.status) && j.date <= date),
+    ],
+    [
+      "Completed yesterday",
+      d.jobs.filter((j) => {
+        const event = d.log.find(
+          (e) => e.job === j.id && e.status === "Completed",
+        );
+        return complete(j.status) && (event?.date || j.date) === yesterday;
+      }),
+    ],
+    [
+      "Upcoming",
+      d.jobs.filter((j) => j.person && !complete(j.status) && j.date > date),
+    ],
+    ["Unassigned", d.jobs.filter((j) => !j.person && !complete(j.status))],
+  ] as const;
+  return groups;
+}
+export function brief(d: Pick<Desk, "jobs" | "log">, date = today()) {
+  return daily(d, date)
+    .map(([title, items]) => title + " " + items.length)
+    .join(" · ");
+}
+export function snapshot(d: Desk, name: string) {
+  return {
+    workspace: name,
+    at: ist(),
+    version: d.version,
+    summary: brief(d),
+    jobs: d.jobs,
+    staff: d.people.map(({ id, name, department, brand }) => ({
+      id,
+      name,
+      department,
+      brand,
+    })),
+    reports: d.log.filter((e) => ["update", "report", "gps"].includes(e.kind)),
+  };
+}
+function communication(d: Desk, w: Workspace, a: any, view: Board) {
+  const from = w.full
+    ? w.testing &&
+      a.as &&
+      d.people.some((p) => p.kind === "person" && p.id === a.as)
+      ? a.as
+      : "office"
+    : w.me;
+  const p = view.people.find((p) => p.id === a.person);
+  switch (a.kind) {
+    case "slip": {
+      ensure(
+        w.manage &&
+          can(w, "Team payroll") &&
+          p?.kind === "person" &&
+          typeof a.month === "string" &&
+          validDate(a.month + "-01") &&
+          [a.extra, a.deductions].every(
+            (n) => Number.isFinite(n) && n >= 0 && n < 1e9,
+          ) &&
+          a.deductions <= p.pay + a.extra,
+        "Check payroll permission and amounts",
+      );
+      const slips = (d.slips ??= []);
+      ensure(
+        !slips.some((x) => x.person === p.id && x.month === a.month),
+        "A statement already exists for that month",
+      );
+      slips.unshift({
+        person: p.id,
+        month: a.month,
+        base: p.pay,
+        extra: a.extra,
+        deductions: a.deductions,
+      });
+      break;
+    }
+    case "access": {
+      ensure(
+        w.manage &&
+          can(w, "Access") &&
+          p?.kind === "person" &&
+          p.id !== w.me &&
+          Array.isArray(a.modules) &&
+          a.modules.every((m: string) => modules.includes(m)),
+      );
+      const grants = (d.grants ??= []);
+      const old = grants.find((g) => g.person === p.id);
+      ensure(
+        w.full ||
+          (!old?.manager &&
+            !a.manager &&
+            a.modules.every(
+              (m: string) =>
+                can(w, m) &&
+                ![
+                  "Team payroll",
+                  "Access",
+                  "Announcements",
+                  "ERP",
+                  "Staff",
+                  "Attendance",
+                  "Dashboard",
+                ].includes(m),
+            )),
+        "Only an owner can delegate management",
+      );
+      ensure(
+        !a.manager ||
+          (w.managersEnabled !== false &&
+            grants.filter((g) => g.person !== p.id && g.manager).length <
+              (w.managerLimit ?? 2)),
+        "Manager seat limit reached or manager access disabled",
+      );
+      ensure(
+        a.manager ||
+          !a.modules.some((m: string) =>
+            [
+              "Team payroll",
+              "Access",
+              "Announcements",
+              "ERP",
+              "Staff",
+              "Attendance",
+              "Dashboard",
+            ].includes(m),
+          ),
+        "Choose Full manager for these modules",
+      );
+      const next = {
+        person: p.id,
+        modules: [...new Set<string>(a.modules)],
+        manager: !!a.manager,
+      };
+      if (old) Object.assign(old, next);
+      else grants.push(next);
+      break;
+    }
+    case "announcement": {
+      ensure(w.manage && can(w, "Announcements"));
+      if (a.remove) {
+        ensure(view.bulletins?.some((x) => x.id === a.id));
+        d.bulletins = d.bulletins?.filter((x) => x.id !== a.id);
+        break;
+      }
+      const stamp = (s: string) =>
+        typeof s === "string" &&
+        s.length === 16 &&
+        s[10] === "T" &&
+        validDate(s.slice(0, 10)) &&
+        validTime(s.slice(11));
+      ensure(
+        stamp(a.start) && stamp(a.end) && a.end > a.start && a.end > ist(),
+        "End must be later than the start and in the future",
+      );
+      ensure(
+        typeof a.text === "string" &&
+          a.text.trim() &&
+          a.text.length <= 500 &&
+          ["Ticker", "Pop-up", "Both"].includes(a.mode) &&
+          /^#[a-f0-9]{6}$/i.test(a.color),
+      );
+      ensure(
+        a.target === "all" ||
+          a.target === "managers" ||
+          view.people.some(
+            (x) => x.id === a.target || "dept:" + x.department === a.target,
+          ),
+      );
+      (d.bulletins ??= []).unshift({
+        id: crypto.randomUUID(),
+        start: a.start,
+        end: a.end,
+        text: a.text.trim(),
+        mode: a.mode,
+        color: a.color,
+        target: a.target,
+      });
+      break;
+    }
+    case "settings": {
+      ensure(
+        w.full &&
+          [1, 5, 15, 60, 1440].includes(a.minutes) &&
+          validTime(a.morning),
+      );
+      for (const url of [a.google, a.microsoft])
+        ensure(
+          typeof url === "string" &&
+            (!url ||
+              (url.length < 400 &&
+                /^https:\/\/(drive\.google\.com|onedrive\.live\.com|1drv\.ms|[\w-]+\.sharepoint\.com)\//i.test(
+                  url,
+                ))),
+          "Use a Google Drive or OneDrive folder link",
+        );
+      d.storage = {
+        minutes: a.minutes,
+        google: a.google,
+        microsoft: a.microsoft,
+        morning: a.morning,
+      };
+      break;
+    }
+    case "chat": {
+      ensure(
+        from &&
+          can(w, "Chat") &&
+          a.to !== from &&
+          (a.to === "office" || view.contacts?.some((c) => c.id === a.to)),
+      );
+      ensure(
+        typeof a.text === "string" &&
+          a.text.length <= 2000 &&
+          (a.text.trim() || a.audio),
+      );
+      ensure(
+        !a.audio ||
+          (typeof a.audio === "string" &&
+            a.audio.length < 450000 &&
+            /^data:audio\/(webm|ogg|mp4);base64,[a-z0-9+/=]+$/i.test(a.audio)),
+        "Audio too long. Send a shorter note.",
+      );
+      (d.messages ??= []).push({
+        from,
+        to: a.to,
+        id: crypto.randomUUID(),
+        text: a.text,
+        audio: a.audio || "",
+        at: ist(),
+      });
+      break;
+    }
+    case "gps":
+    case "report": {
+      ensure(
+        from &&
+          from !== "office" &&
+          can(w, a.kind === "gps" ? "GPS" : "Reports") &&
+          typeof a.text === "string" &&
+          a.text.trim() &&
+          a.text.length <= 1500,
+      );
+      if (a.kind === "gps")
+        ensure(
+          Number.isFinite(a.lat) &&
+            Number.isFinite(a.lng) &&
+            Math.abs(a.lat) <= 90 &&
+            Math.abs(a.lng) <= 180,
+        );
+      d.log.unshift({
+        id: crypto.randomUUID(),
+        kind: a.kind,
+        person: from,
+        text: a.text,
+        date: today(),
+        time: ist().slice(11),
+        ...(a.kind === "gps" ? { lat: a.lat, lng: a.lng } : {}),
+      });
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}
 export function scope(d: Desk, w: Workspace): Board {
   const me = d.people.find((p) => p.id === w.me);
+  const team =
+    w.manage &&
+    [
+      "Dashboard",
+      "Staff",
+      "Access",
+      "Attendance",
+      "Jobs",
+      "Team payroll",
+      "Reports",
+      "Calendar",
+    ].some((k) => can(w, k));
   const people = w.full
     ? d.people
     : d.people
-        .filter((p) => p.id === w.me || (w.manage && p.brand === me?.brand))
-        .map((p) => ({ ...p, pay: 0, account: "" }));
+        .filter(
+          (p) =>
+            p.id === w.me ||
+            ((team || can(w, "Hierarchy")) && p.brand === me?.brand),
+        )
+        .map((p) => ({
+          ...p,
+          pay: w.manage && can(w, "Team payroll") ? p.pay : 0,
+          account: "",
+          phone: can(w, "Staff") || can(w, "Hierarchy") ? p.phone : "",
+          email: can(w, "Staff") ? p.email : "",
+        }));
   const ids = new Set(people.map((p) => p.id));
   return {
     ...d,
-    workspace: w,
+    workspace: {
+      ...w,
+      personalPay: can(w, "My pay") ? me?.pay : undefined,
+      morning: d.storage?.morning || defaults.morning,
+    },
+    slips: d.slips?.filter(
+      (x) =>
+        w.full ||
+        (w.manage && can(w, "Team payroll") && ids.has(x.person)) ||
+        (x.person === w.me && can(w, "My pay")),
+    ),
+    storage: w.full ? d.storage : undefined,
+    grants:
+      w.manage && can(w, "Access")
+        ? d.grants?.filter((g) => ids.has(g.person))
+        : undefined,
+    contacts: can(w, "Chat")
+      ? d.people
+          .filter(
+            (x) => x.kind === "person" && (w.full || x.brand === me?.brand),
+          )
+          .map(({ id, name }) => ({ id, name }))
+      : [],
+    messages: can(w, "Chat")
+      ? d.messages?.filter(
+          (m) =>
+            (w.testing && w.full) ||
+            [m.from, m.to].includes(w.full ? "office" : w.me),
+        )
+      : [],
+    bulletins: d.bulletins?.filter(
+      (b) =>
+        (w.manage && can(w, "Announcements")) ||
+        b.target === "all" ||
+        b.target === w.me ||
+        b.target === "dept:" + me?.department ||
+        (w.manage && b.target === "managers"),
+    ),
     people: colors(people),
     reminders: d.reminders?.filter((r) => r.owner === w.user),
     brands: w.full ? d.brands : undefined,
     mapping: w.full ? d.mapping : undefined,
     ledger: w.full ? d.ledger : undefined,
     request: w.full ? d.request : undefined,
-    jobs: d.jobs.filter((j) => ids.has(j.person)),
+    jobs: ["Jobs", "Calendar", "Dashboard", "Reports"].some((k) => can(w, k))
+      ? d.jobs.filter(
+          (j) =>
+            (w.manage && !j.person) ||
+            (ids.has(j.person) && (w.manage || j.person === w.me)),
+        )
+      : [],
     log: d.log
       .filter(
-        (e) => ids.has(e.person) && (w.full || w.manage || e.kind !== "review"),
+        (e) =>
+          ids.has(e.person) &&
+          (w.full ||
+            ((e.person === w.me || w.manage) &&
+              (e.kind === "review"
+                ? w.manage && can(w, "Attendance")
+                : ["in", "out"].includes(e.kind)
+                  ? (e.person === w.me && can(w, "Hours")) ||
+                    (w.manage && can(w, "Attendance"))
+                  : (e.person === w.me &&
+                      (can(w, "History") || can(w, "Jobs") || can(w, "GPS"))) ||
+                    can(w, "Reports") ||
+                    (w.manage && can(w, "Fleet"))))),
       )
       .map((e) => (!w.full && e.kind === "review" ? { ...e, bonus: 0 } : e)),
   };
@@ -437,6 +887,14 @@ export function change(d: Desk, w: Workspace, a: any) {
       text: "",
       ...fields,
     });
+  if (communication(d, w, a, view)) {
+    d.version++;
+    return;
+  }
+  if (a.kind === "reminder") ensure(can(w, "Calendar"));
+  if (["assign", "update"].includes(a.kind)) ensure(can(w, "Jobs"));
+  if (["in", "out", "review"].includes(a.kind))
+    ensure(can(w, "Attendance") || can(w, "Team payroll"));
   if (a.kind === "reminder") {
     ensure(w.user);
     const items = (d.reminders ??= []);
@@ -683,11 +1141,18 @@ export function change(d: Desk, w: Workspace, a: any) {
             !d.log.some((e) => e.person === p.id),
           "Reassign direct reports first. Staff with history must be retained.",
         );
+        ensure(
+          !d.slips?.some((x) => x.person === p.id),
+          "Staff with statements must be retained",
+        );
+        d.grants = d.grants?.filter((g) => g.person !== p.id);
         d.people = d.people.filter((m) => m.id !== p.id);
         break;
       case "assign": {
         ensure(
-          p?.kind === "person" && validTime(a.time) && validDate(a.date),
+          (p?.kind === "person" || a.person === "") &&
+            validTime(a.time) &&
+            validDate(a.date),
           "Choose a staff member, date and time",
         );
         for (const k of ["title", "place", "branch", "detail"])
@@ -709,7 +1174,7 @@ export function change(d: Desk, w: Workspace, a: any) {
               (x) =>
                 x.activity === "Shift" &&
                 x.id !== a.job &&
-                x.person === p.id &&
+                x.person === a.person &&
                 x.date === a.date,
             ),
             "Edit the existing shift for this date",
@@ -717,7 +1182,7 @@ export function change(d: Desk, w: Workspace, a: any) {
         const item = {
           activity,
           until: a.until || "",
-          person: p.id,
+          person: a.person,
           date: a.date,
           time: a.time,
           title: a.title,

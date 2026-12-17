@@ -140,6 +140,91 @@ try {
         409,
       );
       console.log("Inherited colors, reminders, brands and limits passed");
+      const { applyAccess, daily, brief } =
+        await import("../src/services/desk.ts");
+      await apply({
+        kind: "access",
+        person: "p1",
+        manager: false,
+        modules: ["Jobs", "Chat", "My pay"],
+      });
+      for (const person of ["l1", "l2"])
+        await apply({
+          kind: "access",
+          person,
+          manager: true,
+          modules: ["Jobs", "Chat", "Announcements"],
+        });
+      await request(
+        endpoint,
+        {
+          version: current.version,
+          kind: "access",
+          person: "p2",
+          manager: true,
+          modules: ["Jobs"],
+        },
+        "managerlimit",
+        409,
+      );
+      await apply({
+        kind: "announcement",
+        mode: "Both",
+        text: "Shift change",
+        target: "p1",
+        color: "#123456",
+        start: "2026-01-01T08:00",
+        end: "2099-01-01T08:00",
+      });
+      await apply({
+        kind: "slip",
+        person: "p1",
+        month: "2026-11",
+        extra: 100,
+        deductions: 0,
+      });
+      await apply({ kind: "chat", to: "p1", text: "Private" });
+      await apply({
+        kind: "assign",
+        person: "",
+        title: "Needs driver",
+        place: "Imphal",
+        date: "2026-11-15",
+        time: "11:00",
+        detail: "",
+        branch: "",
+      });
+      const first = { ...worker, testing: false },
+        other = { ...first, me: "p2" };
+      applyAccess(current, first);
+      assert.equal(scope(current, first).slips.length, 1);
+      assert.equal(scope(current, other).slips.length, 0);
+      assert.equal(scope(current, other).messages.length, 0);
+      assert.equal(scope(current, other).bulletins.length, 0);
+      assert.equal(scope(current, first).messages[0].text, "Private");
+      assert.equal(scope(current, first).people.length, 1);
+      assert.throws(() =>
+        change(current, first, {
+          kind: "report",
+          text: "Denied",
+          version: current.version,
+        }),
+      );
+      assert.equal(daily(current)[3][1].length, 1);
+      assert.equal(daily(scope(current, first))[3][1].length, 0);
+      const { saveReports } = await import("../src/services/delivery.ts");
+      const { mkdtemp, readFile } = await import("node:fs/promises");
+      const { tmpdir } = await import("node:os");
+      const root = await mkdtemp(tmpdir() + "/a1ops-test-");
+      await saveReports("test", "Example", current, root);
+      const report = JSON.parse(
+        await readFile(root + "/test/latest.json", "utf8"),
+      );
+      assert.equal(report.summary, brief(current));
+      assert(!report.messages && !report.slips && !report.staff[0].account);
+      console.log(
+        "Manager seats, personal pay, targeted notices, private chat, unassigned work and disk archive passed",
+      );
     }
     const run = (...args) => request("company/action", ...args);
     const s = await state(),

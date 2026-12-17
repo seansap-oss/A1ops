@@ -125,7 +125,7 @@ router.get(
         ? await q("select * from gst_monthly_filings where tenant_id=$1")
         : [],
       events: await q(
-        "select * from operations where tenant_id=$1 and kind<>'desk' " +
+        "select * from operations where tenant_id=$1 and kind not in ('desk','webpush') " +
           (manager ? "" : "and kind in ('task','transfer','audit')") +
           " order by created_at desc limit 300",
       ),

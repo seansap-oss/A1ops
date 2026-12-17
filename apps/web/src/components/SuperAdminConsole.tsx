@@ -459,6 +459,16 @@ export function SuperAdminConsole({
                   Manager desk enabled
                 </label>
                 <label>
+                  Manager seats
+                  <input
+                    type="number"
+                    min="0"
+                    max="500"
+                    value={branding.managers ?? 2}
+                    onChange={(e) => brand({ managers: +e.target.value })}
+                  />
+                </label>
+                <label>
                   Package discount (%)
                   <input
                     type="number"

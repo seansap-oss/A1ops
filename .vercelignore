@@ -9,3 +9,5 @@ tests
 .git
 .vercel
 *.log
+**/.checks
+apps/api/.checks/**

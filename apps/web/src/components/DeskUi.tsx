@@ -200,7 +200,7 @@ export function Table({
                 <td>
                   <span className="cluster">
                     <Avatar p={p} />
-                    {p?.name}
+                    {p?.name || "Unassigned"}
                   </span>
                 </td>
                 <td>

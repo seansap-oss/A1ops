@@ -155,7 +155,7 @@ export default function App() {
           </button>
         </div>
       )}
-      {native || path === "/app" || (!dev && !ops) ? (
+      {native || path === "/app" ? (
         <Workspace {...props} field dev={dev} />
       ) : path === "/company" || path === "/manager" || !dev ? (
         <Workspace {...props} dev={dev} />

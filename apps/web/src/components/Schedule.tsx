@@ -30,14 +30,16 @@ export function Schedule({
     ),
     p = people.find((x) => x.id === id) || people[0];
   const jobs = d.jobs.filter(
-    (j) => people.some((x) => x.id === j.person) && j.date >= date,
+    (j) =>
+      (!j.person || people.some((x) => x.id === j.person)) && j.date >= date,
   );
   const period = date.slice(0, year ? 4 : 7);
   const history = d.log.filter(
       (e) => e.person === p?.id && e.date.startsWith(period),
     ),
     reviews = history.filter((e) => e.kind === "review");
-  const full = d.workspace.full;
+  const full =
+    d.workspace.full || d.workspace.modules?.includes("Team payroll");
   return (
     <div className="stack">
       <div className="cluster wrap">
@@ -130,6 +132,73 @@ export function Schedule({
           {p && (
             <section className="sheet pad stack" key={p.id}>
               <h2>{p.name}</h2>
+              {full && (
+                <details>
+                  <summary>Issue monthly payslip</summary>
+                  <form
+                    className="stack"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const f = e.currentTarget;
+                      const a = Object.fromEntries(new FormData(f));
+                      if (
+                        confirm(
+                          "Issue this statement to " +
+                            p.name +
+                            "? This does not transfer funds.",
+                        )
+                      )
+                        await send({
+                          kind: "slip",
+                          person: p.id,
+                          month: a.month,
+                          extra: Number(a.extra),
+                          deductions: Number(a.deductions),
+                        });
+                    }}
+                  >
+                    <label>
+                      Pay month
+                      <input
+                        required
+                        type="month"
+                        name="month"
+                        defaultValue={date.slice(0, 7)}
+                      />
+                    </label>
+                    <p>Basic · {money(p.pay)}</p>
+                    <label>
+                      Allowances and overtime
+                      <input
+                        name="extra"
+                        type="number"
+                        min="0"
+                        defaultValue="0"
+                        step=".01"
+                      />
+                    </label>
+                    <label>
+                      Deductions
+                      <input
+                        name="deductions"
+                        type="number"
+                        min="0"
+                        defaultValue="0"
+                        step=".01"
+                      />
+                    </label>
+                    <button className="primary">Issue statement</button>
+                    {d.slips
+                      ?.filter((x) => x.person === p.id)
+                      .map((x) => (
+                        <small key={x.month}>
+                          {x.month} · {money(x.base + x.extra - x.deductions)}{" "}
+                          issued
+                        </small>
+                      ))}
+                  </form>
+                </details>
+              )}
               <button className="control" onClick={() => assign(p.id)}>
                 Assign job
               </button>

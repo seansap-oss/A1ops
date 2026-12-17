@@ -29,6 +29,7 @@ export const CreateTenantSchema = z.object({
         .string()
         .regex(/^#[a-f0-9]{6}$/i)
         .optional(),
+      managers: z.number().int().min(0).max(500).optional(),
       manager: z.boolean().optional(),
       discount: z.number().int().min(0).max(100).optional(),
     })

@@ -1,8 +1,9 @@
+import { statuses } from "../services/delivery.js";
 import { handle, check, uuid } from "../http.js";
 import { transaction, testing, demo } from "../db.js";
 import { mutate } from "../operations.js";
 import { label } from "../http.js";
-import { initial, change, scope, Desk } from "../services/desk.js";
+import { applyAccess, initial, change, scope, Desk } from "../services/desk.js";
 export const desk = handle(async (req, res) => {
   const u = req.user!,
     admin = u.role === "developer_super_admin";
@@ -35,7 +36,11 @@ export const desk = handle(async (req, res) => {
           )
         : [];
       const w = {
+        syncStatus: full ? statuses.get(id) : undefined,
         user: u.id,
+        managerLimit: b?.managers ?? 2,
+        managersEnabled: b?.manager !== false,
+        pushKey: testing ? "" : process.env.VAPID_PUBLIC_KEY,
         locations,
         limit: t.max_branches,
         sales,
@@ -50,6 +55,7 @@ export const desk = handle(async (req, res) => {
         me: d.people.find((p) => p.account === u.id)?.id || "",
         testing,
       };
+      applyAccess(d, w);
       if (req.method === "POST") {
         const a = req.body;
         if (a?.kind === "save" && a.node?.account) {

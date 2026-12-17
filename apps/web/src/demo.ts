@@ -292,6 +292,8 @@ export function preview(path: string, a: Row | undefined, key: string) {
     const locations = rows.map((b) => ({ id: b.id, name: b.branch_name }));
     const w = {
       user: "demo",
+      managerLimit: t.branding?.managers ?? 2,
+      managersEnabled: t.branding?.manager !== false,
       locations,
       limit: t.maxBranches,
       sales:
@@ -317,6 +319,16 @@ export function preview(path: string, a: Row | undefined, key: string) {
       me: "",
       testing: true,
     };
+    if (id === "ten_1" && !d.slips && d.people.some((p) => p.id === "p1"))
+      d.slips = [
+        {
+          person: "p1",
+          month: ist().slice(0, 7),
+          base: 24500,
+          extra: 3900,
+          deductions: 0,
+        },
+      ];
     if (a?.kind === "location") {
       check(
         rows.length < t.maxBranches &&
@@ -406,6 +418,11 @@ export function preview(path: string, a: Row | undefined, key: string) {
       (t.id === "ten_1" ? data.branches : data["locations" + t.id] || [])
         .length <= a.maxBranches,
       "Location limit below active locations",
+    );
+    check(
+      (org.grants || []).filter((g: Row) => g.manager).length <=
+        (a.branding?.managers ?? 2),
+      "Reduce assigned managers first",
     );
     if (t.id === "ten_1") data.tenant.enabled_features = a.features;
     data.tenants = [...data.tenants.filter((x: Row) => x.id !== t.id), t];

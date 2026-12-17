@@ -63,11 +63,23 @@ const api = start("api", ["dist/index.js"]),
       console.log(route, "3 themes and mobile width passed");
     }
 
-    await p.getByText("Fleet", { exact: true }).last().click();
+    await p.getByText("Upcoming jobs").waitFor();
+    await p.locator(".dock").getByText("My pay").click();
+    await p.getByText("Current monthly pay").waitFor();
+    await p.locator(".dock").getByText("Chat").click();
+    await p.getByPlaceholder("Type a message").fill("Field check");
+    await p.getByLabel("Send message").click();
+    await p.getByText("Field check", { exact: false }).first().waitFor();
+    await p.locator(".dock").getByText("More").click();
+    await p
+      .locator("main.space")
+      .getByText("Fleet operations", { exact: true })
+      .click();
     await p.getByText("Share duty location").click();
     await p.getByText("Tasks locked", { exact: false }).waitFor();
     console.log("GPS denied, tasks locked");
-    await p.getByText("Radio", { exact: true }).last().click();
+    await p.locator(".dock").getByText("More").click();
+    await p.locator("main.space").getByText("Radio", { exact: true }).click();
     const talk = async () => {
       await p.getByText("Hold to Talk").hover();
       await p.mouse.down();
@@ -81,7 +93,8 @@ const api = start("api", ["dist/index.js"]),
     await talk();
     await p.getByText("Dispatch audio").click();
     await p.waitForTimeout(700);
-    await p.getByText("Queue", { exact: true }).last().click();
+    await p.locator(".dock").getByText("More").click();
+    await p.locator("main.space").getByText("Queue", { exact: true }).click();
     await p.locator("audio").waitFor();
     await p.locator("audio").evaluate((a) => a.play());
     console.log("Opus upload, dispatch and playback passed");
@@ -151,7 +164,7 @@ const api = start("api", ["dist/index.js"]),
     await p.locator("dialog [name=title]").fill("Review numbers");
     await p.locator("dialog select").selectOption("Weekly");
     await p.getByText("Save reminder").click();
-    await p.locator(".month .personal").first().waitFor({state:"attached"});
+    await p.locator(".month .personal").first().waitFor({ state: "attached" });
     await p.locator(".switcher").getByText("Reminders").click();
     await p.getByText("Review numbers").click();
     await p.getByText("Save reminder").click();

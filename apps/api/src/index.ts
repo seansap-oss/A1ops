@@ -1,3 +1,4 @@
+import { subscription, deliverDesk } from "./services/delivery.js";
 import { desk } from "./routes/desk.js";
 import { requireAuth } from "./middleware/auth.js";
 import { hooks, deliver } from "./routes/hooks.js";
@@ -119,6 +120,15 @@ app.post(
 app.use("/api/auth", authLimiter, authRouter);
 app.use("/api/dev-admin", devAdminRouter);
 app.route("/api/company/desk").get(requireAuth, desk).post(requireAuth, desk);
+app.post("/api/company/push", requireAuth, subscription);
+if (
+  process.env.NODE_ENV !== "test" &&
+  (testing || process.env.WORKER === "true")
+)
+  setInterval(
+    () => deliverDesk().catch(() => console.error("Report worker unavailable")),
+    15000,
+  ).unref();
 app.use("/api/company", companyAdminRouter);
 app.use("/api/apk", authLimiter, apkRouter);
 

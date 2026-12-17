@@ -403,9 +403,11 @@ function Org({ d, send, assign }: Tools) {
                     {p.start} – {p.end} IST{" "}
                     {full && " · " + money(p.pay) + "/mo"}
                   </p>
-                  <button className="primary" onClick={() => assign(p.id)}>
-                    Assign job
-                  </button>
+                  {d.workspace.manage && (
+                    <button className="primary" onClick={() => assign(p.id)}>
+                      Assign job
+                    </button>
+                  )}
                 </>
               )}
               {full && (
