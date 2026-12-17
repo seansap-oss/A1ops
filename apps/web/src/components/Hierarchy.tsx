@@ -21,7 +21,13 @@ import { Tools, Avatar, Photo, Modal, money } from "./DeskUi";
 import { Maximize2, Minimize2, Network, Plus } from "lucide-react";
 function Box({ data: { p } }: { data: { p: Staff } }) {
   return (
-    <div className={"orgbox " + p.kind}>
+    <div
+      style={{
+        borderLeft: "6px solid " + p.tint,
+        background: "color-mix(in srgb," + p.tint + " 8%,var(--bg-surface))",
+      }}
+      className={"orgbox " + p.kind}
+    >
       <Handle type="target" position={Position.Top} />
       {p.kind === "group" ? <Network /> : <Avatar p={p} />}
       <div>
@@ -82,6 +88,18 @@ function Org({ d, send, assign }: Tools) {
     [big, expand] = useState(false),
     [query, search] = useState(""),
     [group, by] = useState<(typeof groups)[number]>("department");
+  const [folded, fold] = useState<string[]>([]);
+  const visible = useMemo(() => {
+    const index = new Map(people.map((x) => [x.id, x]));
+    return people.filter((x) => {
+      let key = x.parent;
+      while (key) {
+        if (folded.includes(key)) return false;
+        key = index.get(key)?.parent || "";
+      }
+      return true;
+    });
+  }, [people, folded]);
   const p = people.find((x) => x.id === id),
     parent = people.find((x) => x.id === p?.parent);
   const flow = useReactFlow();
@@ -91,7 +109,7 @@ function Org({ d, send, assign }: Tools) {
   useEffect(
     () =>
       setNodes(
-        people.map((p) => ({
+        visible.map((p) => ({
           id: p.id,
           type: "box",
           position: { x: p.x, y: p.y },
@@ -99,12 +117,12 @@ function Org({ d, send, assign }: Tools) {
           className: p.id === id ? "highlight" : "",
         })),
       ),
-    [people, id],
+    [visible, id],
   );
   const edges = useMemo(
     () =>
-      people
-        .filter((x) => people.some((y) => y.id === x.parent))
+      visible
+        .filter((x) => visible.some((y) => y.id === x.parent))
         .map((x) => ({
           id: "edge" + x.id,
           source: x.parent,
@@ -118,9 +136,10 @@ function Org({ d, send, assign }: Tools) {
           style: { stroke: "#8294bc", strokeWidth: 2 },
           markerEnd: { type: MarkerType.ArrowClosed, color: "#8294bc" },
         })),
-    [people],
+    [visible],
   );
   function focus(x: Staff) {
+    fold([]);
     select(x.id);
     if (list && innerWidth < 960)
       document
@@ -265,6 +284,7 @@ function Org({ d, send, assign }: Tools) {
                     .map((x) => (
                       <button
                         key={x.id}
+                        style={{ borderLeft: "4px solid " + x.tint }}
                         className="line w-full text-left"
                         onClick={() => focus(x)}
                       >
@@ -358,6 +378,20 @@ function Org({ d, send, assign }: Tools) {
               </p>
               <a href={"tel:" + p.phone}>{p.phone}</a>
               <a href={"mailto:" + p.email}>{p.email}</a>
+              {people.some((x) => x.parent === p.id) && (
+                <button
+                  className="control"
+                  onClick={() =>
+                    fold(
+                      folded.includes(p.id)
+                        ? folded.filter((k) => k !== p.id)
+                        : [...folded, p.id],
+                    )
+                  }
+                >
+                  {folded.includes(p.id) ? "Expand team" : "Collapse team"}
+                </button>
+              )}
               {parent && (
                 <button className="ink" onClick={() => focus(parent)}>
                   Reports to {parent.name}
@@ -427,12 +461,56 @@ function Org({ d, send, assign }: Tools) {
             className="stack"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (await send({ kind: "save", node: edit })) {
+              if (
+                await send({
+                  kind: "save",
+                  node: edit,
+                  apply: new FormData(e.currentTarget).has("apply"),
+                })
+              ) {
                 set(undefined);
                 focus(edit);
               }
             }}
           >
+            <div className="cluster wrap">
+              Color
+              {[
+                "#d44752",
+                "#3262da",
+                "#07866d",
+                "#d17b11",
+                "#794bc2",
+                "#088baf",
+              ].map((color) => (
+                <button
+                  type="button"
+                  aria-label={"Use " + color}
+                  key={color}
+                  className="swatch"
+                  style={{ background: color }}
+                  aria-pressed={edit.color === color}
+                  onClick={() => patch({ color })}
+                />
+              ))}
+              <input
+                aria-label="Custom color"
+                type="color"
+                value={edit.color || edit.tint || "#50658f"}
+                onChange={(e) => patch({ color: e.target.value })}
+              />
+              <button
+                type="button"
+                className="ink"
+                onClick={() => patch({ color: "" })}
+              >
+                {edit.color ? "Inherit color" : "Inherited"}
+              </button>
+            </div>
+            <label>
+              <input type="checkbox" name="apply" /> Reset all descendants to
+              inherit this color
+            </label>
             <div className="pair">
               {(
                 [
@@ -450,6 +528,7 @@ function Org({ d, send, assign }: Tools) {
                   <label key={k}>
                     {k === "account" ? "Login user ID" : k}
                     <input
+                      list={k === "brand" ? "brandNames" : undefined}
                       required={k === "name"}
                       value={edit[k]}
                       onChange={(e) => patch({ [k]: e.target.value })}
@@ -459,6 +538,11 @@ function Org({ d, send, assign }: Tools) {
               )}
             </div>
             <label>
+              <datalist id="brandNames">
+                {d.brands?.map((b) => (
+                  <option key={b}>{b}</option>
+                ))}
+              </datalist>
               Reports to
               <select
                 value={edit.parent}

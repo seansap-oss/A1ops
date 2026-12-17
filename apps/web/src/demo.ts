@@ -1,4 +1,4 @@
-import { initial, scope, change, Desk } from "../../api/src/services/desk";
+import { ist, initial, scope, change, Desk } from "../../api/src/services/desk";
 // The hosted walkthrough has no connection to a real tenant or session.
 // Keep demo data in this tab and keep microphone and GPS data in memory.
 import { INITIAL_TENANTS, INITIAL_APK_RELEASES } from "./data/mockSeed";
@@ -47,7 +47,26 @@ const seed = {
     gst_rate_pct: 18,
   })),
   jobs: [],
-  invoices: [],
+  invoices: branches
+    .flatMap((b, i) =>
+      Array.from({ length: 14 }, (_, day) => {
+        const g = calculateGst(
+          1250 * (1 + ((day * 3 + i * 2) % 9)),
+          18,
+          false,
+          false,
+        );
+        return {
+          id: "sample-" + i + "-" + day,
+          branch_id: b.id,
+          payment_method: "Demo POS",
+          created_at: new Date(Date.now() - day * 86400000).toISOString(),
+          total_payable_inr: g.totalPayableInr,
+          ...g,
+        };
+      }),
+    )
+    .sort((a, b) => b.created_at.localeCompare(a.created_at)),
   filings: [],
   events: branches.map((b, i) => ({
     id: b.id,
@@ -93,7 +112,11 @@ function action(a: Row, id: string) {
     data.events.unshift({ kind: a.kind, id, created_at: now(), data: d });
   switch (a.kind) {
     case "branch":
-      check(a.name);
+      check(
+        a.name &&
+          data.branches.length <
+            data.tenants.find((t: Row) => t.id === "ten_1").maxBranches,
+      );
       data.branches.push({
         id,
         branch_number: data.branches.length + 1,
@@ -264,7 +287,25 @@ export function preview(path: string, a: Row | undefined, key: string) {
     const d: Desk =
       JSON.parse(sessionStorage.getItem("org:" + id) || "null") ||
       initial(id === "ten_1", t.companyName);
+    const rows: Row[] =
+      id === "ten_1" ? data.branches : (data["locations" + id] ??= []);
+    const locations = rows.map((b) => ({ id: b.id, name: b.branch_name }));
     const w = {
+      user: "demo",
+      locations,
+      limit: t.maxBranches,
+      sales:
+        id === "ten_1"
+          ? data.invoices.map((i: Row) => ({
+              id: i.id,
+              branch: i.branch_id,
+              date: ist(new Date(i.created_at)).slice(0, 10),
+              amount: i.total_payable_inr,
+              kind: "POS",
+              department: "Sales",
+              note: i.payment_method,
+            }))
+          : [],
       id,
       name: t.companyName,
       cap: t.maxStaff,
@@ -276,7 +317,31 @@ export function preview(path: string, a: Row | undefined, key: string) {
       me: "",
       testing: true,
     };
-    if (a) change(d, w, a);
+    if (a?.kind === "location") {
+      check(
+        rows.length < t.maxBranches &&
+          a.name?.trim() &&
+          !rows.some(
+            (x) => x.branch_name.toLowerCase() === a.name.trim().toLowerCase(),
+          ),
+        "Check location name or subscription limit",
+      );
+      const branch = crypto.randomUUID();
+      locations.push({ id: branch, name: a.name.trim() });
+      change(d, w, { ...a, kind: "link", branch });
+      rows.push({
+        id: branch,
+        branch_name: a.name.trim(),
+        branch_number: rows.length + 1,
+      });
+      sessionStorage.setItem(storeKey, JSON.stringify(data));
+    } else if (a) {
+      change(d, w, a);
+      if (a.kind === "capacity") {
+        t.capacity = d.request;
+        sessionStorage.setItem(storeKey, JSON.stringify(data));
+      }
+    }
     for (const row of d.log) {
       if (row.lat != null && row.lng != null)
         fixes.set(row.id, { lat: row.lat, lng: row.lng });
@@ -336,6 +401,11 @@ export function preview(path: string, a: Row | undefined, key: string) {
     check(
       org.people.filter((p: Row) => p.kind === "person").length <= a.maxStaff,
       "Staff exceeds seat limit",
+    );
+    check(
+      (t.id === "ten_1" ? data.branches : data["locations" + t.id] || [])
+        .length <= a.maxBranches,
+      "Location limit below active locations",
     );
     if (t.id === "ten_1") data.tenant.enabled_features = a.features;
     data.tenants = [...data.tenants.filter((x: Row) => x.id !== t.id), t];

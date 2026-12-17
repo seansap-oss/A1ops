@@ -11,7 +11,7 @@ devAdminRouter.get(
   "/tenants",
   handle(async (_, res) => {
     const tenants = await query(
-      `select t.id,slug,company_name "companyName",owner_email "ownerEmail",billing_cycle "billingCycle",plan_status "planStatus",max_staff "maxStaff",max_branches "maxBranches",enabled_features-'branding' features,enabled_features->'branding' branding,version_tag "pinnedVersion",latest_apk_version "apkVersionAssigned",apk_login_enabled "apkLoginEnabled",custom_build_requested "requested",computed_price_inr::float price from tenants t left join release_versions r on r.id=pinned_release_id order by t.created_at desc,company_name`,
+      `select t.id,(select data->>'request' from operations where tenant_id=t.id and kind='desk' limit 1) as capacity,slug,company_name "companyName",owner_email "ownerEmail",billing_cycle "billingCycle",plan_status "planStatus",max_staff "maxStaff",max_branches "maxBranches",enabled_features-'branding' features,enabled_features->'branding' branding,version_tag "pinnedVersion",latest_apk_version "apkVersionAssigned",apk_login_enabled "apkLoginEnabled",custom_build_requested "requested",computed_price_inr::float price from tenants t left join release_versions r on r.id=pinned_release_id order by t.created_at desc,company_name`,
     );
     const releases = await query(
       'select version_tag tag,channel,latest_apk_version version,min_apk_version "minRequired",apk_download_url "downloadUrl",force_apk_update "forceUpdate",release_notes notes,apk_sha256 sha from release_versions order by channel desc',

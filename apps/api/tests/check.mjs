@@ -101,6 +101,45 @@ try {
       change(desk, worker, { ...update, lat: 24.8, lng: 93.9 });
       assert.equal(desk.log[0].lat, 24.8);
       console.log("Hierarchy, conflicts, scope and GPS passed");
+      const endpoint = "company/desk";
+      let current = await request(endpoint);
+      const apply = async (a) =>
+        (current = await request(endpoint, { ...a, version: current.version }));
+      const node = (id) => current.people.find((p) => p.id === id);
+      await apply({ kind: "save", node: { ...node("g0"), color: "#125444" } });
+      assert.equal(node("p0").tint, "#125444");
+      await apply({ kind: "save", node: { ...node("p0"), color: "#ff0055" } });
+      await apply({ kind: "save", node: { ...node("g0"), color: "#225599" } });
+      assert.equal(node("p0").tint, "#ff0055");
+      await apply({ kind: "save", node: node("g0"), apply: true });
+      assert.equal(node("p0").tint, "#225599");
+      await apply({
+        kind: "reminder",
+        title: "Private",
+        date: "2026-12-17",
+        time: "09:30",
+        repeat: "Weekly",
+      });
+      assert.equal(
+        scope(current, { ...worker, user: "other" }).reminders.length,
+        0,
+      );
+      await apply({ kind: "brand", name: "New brand" });
+      const branchId = current.workspace.locations[0].id;
+      await apply({ kind: "link", branch: branchId, brand: "New brand" });
+      assert.equal(current.mapping[branchId], "New brand");
+      await request(
+        endpoint,
+        {
+          version: current.version,
+          kind: "location",
+          name: "Excess",
+          brand: "New brand",
+        },
+        "limit",
+        409,
+      );
+      console.log("Inherited colors, reminders, brands and limits passed");
     }
     const run = (...args) => request("company/action", ...args);
     const s = await state(),

@@ -1,0 +1,434 @@
+.desk .space.dense {
+  max-width: 1760px;
+  padding: 16px 3% 32px;
+}
+.desk:has(.dense) .bar,
+.desk:has(.dense) .bar nav {
+  height: 62px;
+  min-height: 62px;
+}
+.dense h1 {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.planner {
+  gap: 12px;
+}
+.dense
+  :is(.control, .primary, select, input[type="date"], input[type="search"]) {
+  padding: 8px 11px;
+  font-size: 13px;
+}
+.planner input[type="search"] {
+  width: 180px;
+}
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  padding: 3px;
+  border-radius: 11px;
+  overflow: auto;
+  max-width: 100%;
+}
+.switcher button {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 8px;
+  color: var(--text-secondary);
+}
+.switcher [aria-pressed="true"] {
+  background: var(--accent-brand);
+  color: white;
+}
+.planner .scroll {
+  max-height: calc(100dvh - 245px);
+  min-height: 220px;
+}
+.planner .roster thead {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--bg-canvas);
+}
+.planner .roster td,
+.planner .roster th {
+  padding: 8px 13px;
+  vertical-align: middle;
+}
+.planner .roster th {
+  white-space: normal;
+  text-transform: none;
+  font-size: 13px;
+}
+.roster .slot {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding-block: 6px;
+}
+.slot:hover,
+.month > div:hover,
+.year button:hover,
+.bars button:hover {
+  background: var(--bg-elevated);
+}
+.event {
+  font-size: 12px;
+  padding: 4px 6px;
+  background: var(--bg-elevated);
+  border-radius: 5px;
+  border-left: 3px solid;
+  max-width: 100%;
+  font-weight: 550;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  text-align: left;
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.roster .event {
+  max-width: 160px;
+}
+.event.personal {
+  border-color: #8854d9;
+}
+.holiday {
+  color: #b95114;
+}
+[data-theme="dark"] .holiday {
+  color: #ffb77b;
+}
+.month,
+.year > section > div,
+.bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.month > strong {
+  text-align: center;
+  background: var(--bg-elevated);
+  font-size: 12px;
+  padding: 9px;
+}
+.month > div {
+  border: 1px solid var(--border-subtle);
+  border-width: 1px 1px 0 0;
+  padding: 6px 9px;
+  min-height: clamp(85px, calc((100dvh - 286px) / 6), 180px);
+  cursor: pointer;
+}
+.month > div > button:not(.event) {
+  min-width: 23px;
+  height: 23px;
+}
+.month .muted {
+  color: var(--text-secondary);
+  background: var(--bg-canvas);
+}
+.month .ink {
+  background: var(--accent-brand);
+  color: white;
+  border-radius: 50%;
+}
+.year {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(238px, 1fr));
+  gap: 24px;
+  padding: 20px;
+}
+.year > section > div {
+  text-align: center;
+  line-height: 2;
+  font-size: 13px;
+}
+.year small {
+  padding: 4px;
+}
+.year .marked {
+  font-weight: 800;
+  text-decoration: underline 3px #5684eb;
+  text-underline-offset: 3px;
+}
+.hours .line {
+  padding-block: 8px;
+  min-height: 50px;
+}
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+.desk input[type="color"] {
+  padding: 0;
+  width: 34px;
+  height: 30px;
+}
+.erp {
+  display: grid;
+  grid-template-columns: 246px minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.erp > aside {
+  position: sticky;
+  top: 74px;
+  max-height: calc(100dvh - 88px);
+  overflow: auto;
+  padding: 17px;
+}
+.erp aside .side {
+  padding: 8px;
+  font-size: 13px;
+  text-align: left;
+}
+.erp aside details {
+  margin-bottom: 14px;
+}
+.erp aside summary {
+  font-size: 13px;
+}
+.erp .metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  gap: 12px;
+}
+.erp .metrics button {
+  padding: 15px 18px;
+}
+.erp .metrics button:nth-child(3) {
+  --k: #09826e;
+}
+.erp .metrics button:nth-child(4) {
+  --k: #bc5420;
+}
+.erp .metrics button:nth-child(5) {
+  --k: #16749a;
+}
+.erp .metrics button:nth-child(6) {
+  --k: #b83f61;
+}
+.erp .metrics b {
+  font-size: clamp(19px, 2vw, 29px);
+  overflow-wrap: anywhere;
+}
+.bars {
+  align-items: end;
+  gap: 8px;
+  margin: 12px auto;
+  text-align: center;
+  overflow: auto;
+}
+.bars button {
+  min-width: 0;
+}
+.bars i {
+  display: block;
+  width: 56%;
+  margin: 5px auto;
+  background: linear-gradient(#719aff, var(--accent-brand));
+  border-radius: 5px 5px 0 0;
+}
+.bars small {
+  font-size: 11px;
+}
+@media (min-width: 961px) and (max-width: 1250px) {
+  .desk .bar .orgname,
+  .desk .profile {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .erp {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .erp > aside {
+    position: static;
+    max-height: none;
+  }
+  .erp > aside > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .erp > aside > div .side {
+    width: auto;
+    background: var(--bg-elevated);
+  }
+  .erp > aside > div small {
+    width: 100%;
+  }
+  .desk:has(.dense) .bar {
+    height: auto;
+  }
+  .desk:has(.dense) .bar nav {
+    height: 38px;
+    min-height: 38px;
+  }
+  .planner .scroll {
+    max-height: 65dvh;
+  }
+}
+@media (max-width: 700px) {
+  .desk .space.dense {
+    padding-bottom: 100px;
+  }
+  .planner .cluster {
+    gap: 6px;
+  }
+  .dense h1 {
+    font-size: 19px;
+  }
+  .planner h1 {
+    width: 100%;
+  }
+  .planner input[type="search"] {
+    width: 42%;
+  }
+  .planner select {
+    max-width: 53%;
+  }
+  .switcher button {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+  .month > div {
+    padding: 3px;
+    min-height: 75px;
+    font-size: 12px;
+  }
+  .month > div > button:not(.event) {
+    min-width: 16px;
+  }
+  .month .event,
+  .month .holiday {
+    display: block;
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 1px;
+  }
+  .month .event svg {
+    display: none;
+  }
+  .erp .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .erp .metrics button {
+    padding: 12px;
+  }
+  .erp .metrics .row {
+    font-size: 12px;
+    gap: 0;
+  }
+  .erp .metrics .row svg {
+    display: none;
+  }
+  .erp .pair {
+    grid-template-columns: 1fr;
+  }
+  .bars button {
+    min-width: 56px;
+  }
+  .bars {
+    grid-template-columns: repeat(7, minmax(56px, 1fr));
+  }
+  .planner .roster th,
+  .planner .roster td {
+    padding: 8px;
+  }
+  .planner .roster td:first-child {
+    white-space: normal;
+    min-width: 112px;
+  }
+  .planner .roster td {
+    min-width: 110px;
+  }
+  .planner .switcher {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .planner .switcher button {
+    padding: 8px 5px;
+    font-size: 11px;
+  }
+}
+
+.month .mobileCount {
+  display: none;
+}
+.previewEvents .event {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 2px 0;
+  padding: 2px 4px;
+}
+.previewEvents .event svg {
+  display: inline;
+}
+.previewEvents .ink {
+  font-size: 11px;
+}
+@media (max-width: 960px) {
+  .erp > aside {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+  }
+  .erp > aside > details {
+    margin-bottom: 0;
+  }
+  .erp > aside > details[open] {
+    width: 100%;
+  }
+  .erp > aside > .cluster {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .month .mobileCount {
+    display: block;
+    background: var(--accent-brand);
+    border-radius: 8px;
+    color: white;
+    font-size: 11px;
+    padding: 1px 4px;
+  }
+  .month .previewEvents {
+    display: none;
+  }
+  .month > div {
+    min-height: 59px;
+  }
+  .planner > .row:nth-child(2) .cluster {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    width: 100%;
+  }
+  .planner > .row:nth-child(2) .cluster > * {
+    width: 100%;
+    max-width: 100%;
+    padding: 8px 4px;
+    font-size: 11px;
+  }
+  .erp > aside > details summary {
+    font-size: 12px;
+  }
+}

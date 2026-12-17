@@ -1,5 +1,7 @@
 import { handle, check, uuid } from "../http.js";
 import { transaction, testing, demo } from "../db.js";
+import { mutate } from "../operations.js";
+import { label } from "../http.js";
 import { initial, change, scope, Desk } from "../services/desk.js";
 export const desk = handle(async (req, res) => {
   const u = req.user!,
@@ -22,7 +24,21 @@ export const desk = handle(async (req, res) => {
         row?.data ?? initial(testing && id === demo, t.company_name);
       const full = admin || u.role === "company_owner",
         b = t.enabled_features.branding;
+      const locations = await q(
+        "select id,branch_name name from branches where tenant_id=$1 order by branch_number",
+        [id],
+      );
+      const sales = full
+        ? await q(
+            "select id,branch_id branch,to_char(created_at at time zone 'Asia/Kolkata','YYYY-MM-DD') date, 'POS' kind,total_payable_inr::float amount, payment_method note,'Sales' department from pos_invoices where tenant_id=$1 and status!='draft' order by created_at desc",
+            [id],
+          )
+        : [];
       const w = {
+        user: u.id,
+        locations,
+        limit: t.max_branches,
+        sales,
         id,
         name: t.company_name,
         cap: t.max_staff,
@@ -48,7 +64,18 @@ export const desk = handle(async (req, res) => {
             "Unknown staff account",
           );
         }
-        change(d, w, a);
+        if (a?.kind === "location") {
+          check(full);
+          const name = label.parse(a.name);
+          check(
+            !locations.some((x) => x.name.toLowerCase() === name.toLowerCase()),
+            "Location already exists",
+            409,
+          );
+          const created = await mutate(q, id, u.id, { kind: "branch", name });
+          locations.push({ id: created.id, name });
+          change(d, w, { ...a, kind: "link", branch: created.id });
+        } else change(d, w, a);
       }
       if (req.method === "POST" || !row) {
         if (row)

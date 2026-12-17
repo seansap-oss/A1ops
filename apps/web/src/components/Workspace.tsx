@@ -1,3 +1,5 @@
+import { Planner } from "./Planner";
+import { occurs } from "../../../api/src/services/desk";
 import { useEffect, useState } from "react";
 import { api, demo } from "../client";
 import {
@@ -11,7 +13,7 @@ import {
 import { ThemeSwitcher, ThemeMode } from "./ThemeSwitcher";
 import { BrandMark } from "./BrandMark";
 import { Hierarchy } from "./Hierarchy";
-import { Schedule } from "./Schedule";
+import { Schedule, holidays } from "./Schedule";
 import { Overview, Modal, Avatar, Send, Status, Feed, Table } from "./DeskUi";
 import { MobilePttApp } from "./MobilePttApp";
 import { CompanyAdminConsole } from "./CompanyAdminConsole";
@@ -56,12 +58,17 @@ export function Workspace(props: Props) {
       .catch((e) => report(e.message));
   useEffect(() => {
     load();
+    window.addEventListener("erprefresh", load);
     if (!demo) {
       const timer = setInterval(() => {
         if (!document.hidden) load();
       }, 12000);
-      return () => clearInterval(timer);
+      return () => {
+        clearInterval(timer);
+        window.removeEventListener("erprefresh", load);
+      };
     }
+    return () => window.removeEventListener("erprefresh", load);
   }, []);
   const send: Send = async (a) => {
     try {
@@ -119,13 +126,21 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)),
     log: source.log.filter((e) => !field || e.person === me),
   };
-  const branches = [...new Set(source.jobs.map((j) => j.branch))].filter(
-    Boolean,
-  );
-  const assign = (person = "") =>
+  const branches = [
+    ...new Set([
+      ...(w.locations || []).map((b) => b.name),
+      ...source.jobs.map((j) => j.branch),
+    ]),
+  ].filter(Boolean);
+  const assign = (
+    person = "",
+    date = today(),
+    time = "09:00",
+    activity = "Job",
+  ) =>
     staff.length === 0
       ? go("Staff")
-      : edit({ person, branch, date: today(), time: "09:00" });
+      : edit({ person, branch, date, time, activity });
   const tools = { d, send, assign, open: openJob };
   const fieldTabs = [
     "Dashboard",
@@ -142,6 +157,7 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
         "Staff",
         w.full ? "Payroll" : "Attendance",
         "Fleet",
+        "ERP",
       ];
   const tab =
     tabs.includes(requested) || (requested === "ERP" && !field && !tenant)
@@ -155,6 +171,30 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
   const active = d.jobs.find((j) => j.id === job?.id);
   useEffect(() => {
     function tick() {
+      for (const r of source.reminders || []) {
+        const key = "reminder-" + r.id + today() + r.time;
+        if (
+          occurs(r, today()) &&
+          ist().slice(11) === r.time &&
+          !sessionStorage[key]
+        ) {
+          sessionStorage[key] = "1";
+          warn(r.title);
+          if (
+            "Notification" in window &&
+            Notification.permission === "granted"
+          ) {
+            if (navigator.serviceWorker?.controller)
+              navigator.serviceWorker.ready.then((reg) =>
+                reg.showNotification(r.title),
+              );
+            else
+              try {
+                new Notification(r.title);
+              } catch {}
+          }
+        }
+      }
       for (const j of d.jobs) {
         if (complete(j.status)) continue;
         const mins = Math.ceil(
@@ -264,72 +304,80 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
           </div>
         </>
       )}
-      <main className="space">
+      <main
+        className={
+          "space " + (tab === "Calendar" || tab === "ERP" ? "dense" : "")
+        }
+      >
         {!field && !staff.length && (
           <button className="control" onClick={() => go("Staff")}>
             Start by adding staff and departments →
           </button>
         )}
-        <div className="row heading">
-          <div>
-            <h1>
-              {tab === "Dashboard"
-                ? field
-                  ? "My day"
-                  : "Operations overview"
-                : tab === "Staff"
-                  ? "Staff directory"
-                  : tab === "Calendar"
-                    ? "Calendar & roster"
-                    : tab === "Payroll"
-                      ? "Payroll & attendance"
-                      : tab}
-            </h1>
-            <small>
-              {new Date(today()).toLocaleDateString("en-IN", {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-                timeZone: "UTC",
-              })}{" "}
-              · IST
-            </small>
-          </div>
-          <div className="cluster wrap">
-            {field && w.testing && (
-              <select
-                aria-label="View as staff"
-                value={who}
-                onChange={(e) => choose(e.target.value)}
-              >
-                {staff.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            {!field && (
-              <>
+        {!["Calendar", "ERP"].includes(tab) && (
+          <div className="row heading">
+            <div>
+              <h1>
+                {tab === "Dashboard"
+                  ? field
+                    ? "My day"
+                    : "Operations overview"
+                  : tab === "Staff"
+                    ? "Staff directory"
+                    : tab === "Calendar"
+                      ? "Calendar & roster"
+                      : tab === "Payroll"
+                        ? "Payroll & attendance"
+                        : tab}
+              </h1>
+              <small>
+                {new Date(today()).toLocaleDateString("en-IN", {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                  timeZone: "UTC",
+                })}{" "}
+                · IST
+              </small>
+            </div>
+            <div className="cluster wrap">
+              {field && w.testing && (
                 <select
-                  aria-label="Branch"
-                  value={branch}
-                  onChange={(e) => filter(e.target.value)}
+                  aria-label="View as staff"
+                  value={who}
+                  onChange={(e) => choose(e.target.value)}
                 >
-                  <option value="">All branches</option>
-                  {branches.map((b) => (
-                    <option key={b}>{b}</option>
+                  {staff.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
                   ))}
                 </select>
-                <button className="primary" onClick={() => assign()}>
-                  <Plus size={17} />
-                  Assign job
-                </button>
-              </>
-            )}
+              )}
+              {!field && (
+                <>
+                  <select
+                    aria-label="Branch"
+                    value={branch}
+                    onChange={(e) => filter(e.target.value)}
+                  >
+                    <option value="">All branches</option>
+                    {branches.map((b) => (
+                      <option key={b}>{b}</option>
+                    ))}
+                  </select>
+                  {["Dashboard", "Jobs"].includes(tab) && (
+                    <button className="primary" onClick={() => assign()}>
+                      <Plus size={17} />
+                      Assign job
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           </div>
-        </div>
+        )}
         {notice && (
           <button className="control" onClick={() => warn("")}>
             {notice} ×
@@ -376,12 +424,24 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
             <Overview {...tools} go={go} />
           ))}
         {tab === "Staff" && !field && <Hierarchy {...tools} />}
-        {(["Calendar", "Jobs"].includes(tab) ||
+        {tab === "Calendar" && (
+          <Planner
+            {...tools}
+            field={!!field}
+            {...{ branch, branches, filter, holidays }}
+          />
+        )}
+        {(tab === "Jobs" ||
           (!field && ["Payroll", "Attendance"].includes(tab))) && (
           <Schedule key={tab} {...tools} tab={tab} />
         )}
-        {tab === "ERP" && !field && !tenant && (
-          <CompanyAdminConsole {...props} />
+        {tab === "ERP" && !field && (
+          <CompanyAdminConsole
+            {...props}
+            d={source}
+            send={send}
+            scoped={!!tenant}
+          />
         )}
         {tab === "Fleet" && <Feed d={d} />}
         {radio && (
@@ -468,11 +528,36 @@ function Desk({ d: source, send, ...props }: Props & { d: Board; send: Send }) {
                 })
               ) {
                 edit(undefined);
-                filter("");
-                go("Jobs");
+                if (tab !== "Calendar") {
+                  filter("");
+                  go("Jobs");
+                } else if (branch && draft.branch !== branch) filter("");
               }
             }}
           >
+            <div className="pair">
+              <label>
+                Activity
+                <select
+                  name="activity"
+                  value={draft.activity || "Job"}
+                  onChange={(e) => edit({ ...draft, activity: e.target.value })}
+                >
+                  {["Job", "Meeting", "Appointment", "Shift"].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                End time
+                <input
+                  type="time"
+                  name="until"
+                  defaultValue={draft.until}
+                  required={draft.activity === "Shift"}
+                />
+              </label>
+            </div>
             <label>
               Staff member
               <select name="person" required defaultValue={draft.person}>

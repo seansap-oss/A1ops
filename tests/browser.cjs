@@ -114,6 +114,7 @@ const api = start("api", ["dist/index.js"]),
     console.log("Assignment passed");
     await p.getByLabel("Menu", { exact: true }).click();
     await p.getByText("Inventory, POS & finance").click();
+    await p.getByText("ERP modules", { exact: true }).click();
     await p.getByText("QR Catalog", { exact: false }).click();
     await p.getByLabel("Customer / machine").fill("Test machine");
     await p.getByText("Reserve on job card").click();
@@ -123,6 +124,52 @@ const api = start("api", ["dist/index.js"]),
     await p.getByText("Approve Payment", { exact: false }).click();
     await p.getByText("Paid ₹1475", { exact: false }).waitFor();
     console.log("ERP checkout passed");
+    await p.getByText("← Overview").click();
+    await p
+      .locator(".erp .metrics button")
+      .first()
+      .getByText("₹1,475")
+      .waitFor();
+    await p.getByText("New transaction", { exact: true }).click();
+    await p.locator("dialog select[name=type]").selectOption("Expense");
+    await p.locator("dialog input[name=amount]").fill("175");
+    await p.locator("dialog input[name=note]").fill("Delivery");
+    await p
+      .locator("dialog button[type=submit],dialog form button")
+      .last()
+      .click();
+    await p
+      .locator(".erp .metrics button")
+      .nth(4)
+      .getByText("₹1,300")
+      .waitFor();
+    console.log("POS and manual expenses reconciled");
+    await p.locator(".dock").getByText("Calendar").click();
+    await p.locator(".planner").getByText("Month", { exact: true }).click();
+    await p.locator(".month .float-right").nth(13).click();
+    await p.getByText("Personal reminder", { exact: true }).click();
+    await p.locator("dialog [name=title]").fill("Review numbers");
+    await p.locator("dialog select").selectOption("Weekly");
+    await p.getByText("Save reminder").click();
+    await p.locator(".month .personal").first().waitFor({state:"attached"});
+    await p.locator(".switcher").getByText("Reminders").click();
+    await p.getByText("Review numbers").click();
+    await p.getByText("Save reminder").click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    for (const width of [360, 768, 1024, 1440]) {
+      await p.setViewportSize({ width, height: 820 });
+      for (const view of ["Year", "Month", "Week", "List", "Day"]) {
+        await p.locator(".switcher").getByText(view, { exact: true }).click();
+        assert.equal(
+          await p.evaluate(() => document.documentElement.scrollWidth),
+          width,
+          view + " " + width,
+        );
+      }
+    }
+    console.log(
+      "Calendar views, recurring reminder and responsive widths passed",
+    );
   } finally {
     await browser.close();
   }

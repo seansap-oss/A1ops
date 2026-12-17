@@ -1,3 +1,6 @@
+import { Business } from "./Business";
+import { Board } from "../../../api/src/services/desk";
+import { Send } from "./DeskUi";
 import { useOps, Inventory, Dispatch, Jobs } from "./Operations";
 import { Finance, Assistant } from "./Office";
 import React, { useState } from "react";
@@ -19,6 +22,9 @@ import { BrandMark } from "./BrandMark";
 import { ThemeMode, ThemeSwitcher } from "./ThemeSwitcher";
 
 interface CompanyAdminProps {
+  d: Board;
+  send: Send;
+  scoped: boolean;
   theme: ThemeMode;
   onThemeChange: (mode: ThemeMode) => void;
   onNavigate: (route: "/admin" | "/company" | "/app" | "/landing") => void;
@@ -27,23 +33,42 @@ interface CompanyAdminProps {
 type CompanyTab = "dispatch" | "inventory" | "pos" | "finance" | "ai";
 type DispatchView = "calendar" | "list" | "staff";
 
-export const CompanyAdminConsole: React.FC<CompanyAdminProps> = ({
-  theme,
-  onThemeChange,
-  onNavigate,
-}) => {
-  const [tab, setTab] = useState<CompanyTab>("dispatch");
+export function CompanyAdminConsole(props: CompanyAdminProps) {
+  const [module, launch] = useState<{ id: string; tab: string }>();
+  return module && !props.scoped ? (
+    <Modules
+      id={module.id}
+      initial={module.tab}
+      close={() => {
+        launch(undefined);
+        window.dispatchEvent(new Event("erprefresh"));
+      }}
+    />
+  ) : (
+    <Business {...props} launch={(id, tab) => launch({ id, tab })} />
+  );
+}
+function Modules({
+  id,
+  initial,
+  close,
+}: {
+  id: string;
+  initial: string;
+  close: () => void;
+}) {
+  const [tab, setTab] = useState<CompanyTab>(initial as CompanyTab);
   const o = useOps();
-  const [activeBrand, setActiveBrand] = useState(0);
+  const [selected, select] = useState(id);
+  const activeBrand = Math.max(
+    0,
+    o.branches.findIndex((b) => b.id === selected),
+  );
+  const setActiveBrand = (i: number) => select(o.branches[i].id);
   const brands = o.branches.map(
     (b) => "Location " + b.branch_number + " · " + b.branch_name,
   );
   const branch = o.branches[activeBrand]?.id;
-  const addBranch = async () => {
-    const name = prompt("Branch name");
-    if (name && (await o.run({ kind: "branch", name })))
-      setActiveBrand(brands.length);
-  };
   const last = React.useRef("");
   React.useEffect(() => {
     const bill = o.invoices[0];
@@ -79,12 +104,8 @@ export const CompanyAdminConsole: React.FC<CompanyAdminProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-[11px] font-mono uppercase text-secondary">
               <span>Branches ({brands.length})</span>
-              <button
-                type="button"
-                onClick={addBranch}
-                className="inline-flex items-center gap-1 text-accent hover:underline"
-              >
-                <Plus className="w-3 h-3" /> Add New Branch
+              <button className="ink" onClick={close}>
+                ← Overview
               </button>
             </div>
             <div className="space-y-1">
@@ -189,4 +210,4 @@ export const CompanyAdminConsole: React.FC<CompanyAdminProps> = ({
       </div>
     </div>
   );
-};
+}

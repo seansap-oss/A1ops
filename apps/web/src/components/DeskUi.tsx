@@ -19,7 +19,12 @@ export type Send = (a: Record<string, unknown>) => Promise<boolean>;
 export type Tools = {
   d: Board;
   send: Send;
-  assign: (person?: string) => void;
+  assign: (
+    person?: string,
+    date?: string,
+    time?: string,
+    activity?: string,
+  ) => void;
   open: (j: Job) => void;
 };
 export const money = (n: number) => "₹" + n.toLocaleString("en-IN");
@@ -170,14 +175,25 @@ export function Table({
           {jobs.map((j) => {
             const p = d.people.find((p) => p.id === j.person);
             return (
-              <tr key={j.id} onClick={() => open(j)}>
+              <tr
+                style={{
+                  borderLeft: "4px solid " + (p?.tint || "transparent"),
+                }}
+                key={j.id}
+                onClick={() => open(j)}
+              >
                 <td>
                   {j.time}
                   {j.date !== today() && <small>{j.date}</small>}
                 </td>
                 <td>
                   <button>
-                    <strong>{j.title}</strong>
+                    <strong>
+                      {j.activity && j.activity !== "Job"
+                        ? j.activity + " · "
+                        : ""}
+                      {j.title}
+                    </strong>
                   </button>
                   <small>{j.place}</small>
                 </td>

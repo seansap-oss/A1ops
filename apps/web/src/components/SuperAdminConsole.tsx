@@ -40,7 +40,11 @@ export function SuperAdminConsole({
     [search, find] = useState(""),
     [error, report] = useState("");
   const [data, set] = useState<{
-    tenants: (TenantCompany & { price: number; requested: boolean })[];
+    tenants: (TenantCompany & {
+      price: number;
+      capacity?: number;
+      requested: boolean;
+    })[];
     devices: any[];
     releases: any[];
   }>({ tenants: [], devices: [], releases: [] });
@@ -348,6 +352,11 @@ export function SuperAdminConsole({
                           <div className="text-secondary text-xs mt-1">
                             {t.maxBranches}{" "}
                             {t.maxBranches === 1 ? "branch" : "branches"}
+                            {Number(t.capacity) > t.maxBranches && (
+                              <p className="ink">
+                                Requested {t.capacity} locations
+                              </p>
+                            )}
                           </div>
                         </td>
                         <td>

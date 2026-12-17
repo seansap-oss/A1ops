@@ -3,7 +3,7 @@ import { today, shift, ist, complete } from "../../../api/src/services/desk";
 import { Avatar, Tools, Table, money } from "./DeskUi";
 import { Scanner } from "./Operations";
 import { QRCodeSVG } from "qrcode.react";
-const holidays: Record<string, string> = Object.fromEntries(
+export const holidays: Record<string, string> = Object.fromEntries(
   "01-01 New Year / Gaan Ngai|01-09 Maharaja Gambhir Singh|01-26 Republic Day|02-15 Lui-Ngai-Ni|03-03 Yaosang|03-04 Yaosang / Holi|03-19 Sajibu Cheiraoba|03-21 Eid|04-03 Good Friday|04-14 Cheiraoba|04-23 Khongjom Day|05-01 May Day / Buddha Purnima|05-27 Bakrid|07-16 Kang|08-13 Patriots’ Day|08-15 Independence Day|08-26 Milad|09-04 Janmashtami|09-30 Irawat Day|10-02 Gandhi Jayanti|10-11 Mera Chaoren Houba|10-19 Durga Ashtami|10-26 Mera Houchongba|11-01 Kut|11-09 Diwali|11-11 Ningol Chakkouba|12-12 Nupi Lal|12-25 Christmas|03-26 Ram Navami (Central)|03-31 Mahavir Jayanti (Central)|06-26 Muharram (Central)|10-20 Dussehra (Central)|11-08 Diwali (Central)|11-24 Guru Nanak Jayanti (Central)"
     .split("|")
     .map((s) => ["2026-" + s.slice(0, 5), s.slice(6)]),
@@ -21,8 +21,7 @@ export function Schedule({
     [dept, filter] = useState(""),
     [id, select] = useState(""),
     [year, annual] = useState(false),
-    [scan, camera] = useState(""),
-    [list, toggle] = useState(false);
+    [scan, camera] = useState("");
   const staff = d.people.filter((x) => x.kind === "person"),
     people = staff.filter(
       (x) =>
@@ -30,13 +29,8 @@ export function Schedule({
         x.name.toLowerCase().includes(name.toLowerCase()),
     ),
     p = people.find((x) => x.id === id) || people[0];
-  const week = Array.from({ length: 7 }, (_, i) =>
-    shift(date, i - ((day(date) + 6) % 7)),
-  );
   const jobs = d.jobs.filter(
-    (j) =>
-      people.some((x) => x.id === j.person) &&
-      (tab === "Jobs" ? j.date >= date : week.includes(j.date)),
+    (j) => people.some((x) => x.id === j.person) && j.date >= date,
   );
   const period = date.slice(0, year ? 4 : 7);
   const history = d.log.filter(
@@ -65,104 +59,18 @@ export function Schedule({
               <option key={k}>{k}</option>
             ))}
         </select>
-        {tab === "Calendar" && (
-          <button className="control" onClick={() => pick(shift(date, -7))}>
-            ← Week
-          </button>
-        )}
+
         <input
           type="date"
           aria-label="Date"
           value={date}
           onChange={(e) => e.target.value && pick(e.target.value)}
         />
-        {tab === "Calendar" && (
-          <>
-            <button className="control" onClick={() => pick(shift(date, 7))}>
-              Week →
-            </button>
-            <button className="control" onClick={() => toggle(!list)}>
-              {list ? "Weekly roster" : "List view"}
-            </button>
-          </>
-        )}
       </div>
-      {tab === "Jobs" || list ? (
+      {tab === "Jobs" ? (
         <section className="sheet">
-          <h2>{list ? "Jobs this week" : "Jobs from " + date}</h2>
+          <h2>Jobs from {date}</h2>
           <Table {...{ d, jobs, open }} />
-        </section>
-      ) : tab === "Calendar" ? (
-        <section className="sheet">
-          <h2>Weekly roster · IST</h2>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Staff</th>
-                  {week.map((s) => (
-                    <th key={s} className={s === today() ? "ink" : ""}>
-                      {new Date(s).toLocaleDateString("en-IN", {
-                        weekday: "short",
-                        day: "numeric",
-                        month: "short",
-                        timeZone: "UTC",
-                      })}
-                      <small className="text-orange-500">{holidays[s]}</small>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {people.map((x) => (
-                  <tr key={x.id}>
-                    <td>
-                      <strong>{x.name}</strong>
-                      <small>{x.department}</small>
-                    </td>
-                    {week.map((s) => (
-                      <td key={s}>
-                        {x.days.includes(day(s))
-                          ? x.start + " – " + x.end
-                          : "Off"}
-                        {jobs
-                          .filter((j) => j.date === s && j.person === x.id)
-                          .map((j) => (
-                            <div key={j.id}>
-                              <button
-                                className={
-                                  "badge tone" + (complete(j.status) ? 3 : 1)
-                                }
-                                onClick={() => open(j)}
-                              >
-                                {j.time} {j.title}
-                              </button>
-                            </div>
-                          ))}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="pad">
-            India &amp; Manipur ·{" "}
-            <a
-              className="ink"
-              href="https://egazettemanipur.mn.gov.in/OPENFILE1.aspx?ID=213%2FEG%2F2025-27%2F11%2F2025+%28E.G.%29+&etype=SPECIAL#page=2"
-            >
-              2026 state general holidays
-            </a>{" "}
-            and{" "}
-            <a
-              className="ink"
-              href="https://www.cgca.gov.in/ccadl/list-of-holiday"
-            >
-              central offices (Delhi)
-            </a>{" "}
-            · Shifts show normal working hours.
-          </p>
         </section>
       ) : (
         <div className="split">
@@ -193,6 +101,7 @@ export function Schedule({
                     return (
                       <tr
                         key={x.id}
+                        style={{ borderLeft: "4px solid " + x.tint }}
                         onClick={() => {
                           camera("");
                           select(x.id);

@@ -1,4 +1,34 @@
+export type Reminder = {
+  id: string;
+  owner: string;
+  title: string;
+  date: string;
+  time: string;
+  repeat: string;
+  done: boolean;
+};
+export type Sale = {
+  id: string;
+  branch: string;
+  date: string;
+  kind: string;
+  amount: number;
+  note: string;
+  department: string;
+};
+export type LocationRow = { id: string; name: string };
+export function occurs(r: Reminder, date: string) {
+  if (r.done || date < r.date) return false;
+  if (r.repeat === "Daily") return true;
+  if (r.repeat === "Weekly")
+    return (Date.parse(date) - Date.parse(r.date)) % 604800000 === 0;
+  if (r.repeat === "Monthly") return date.slice(8) === r.date.slice(8);
+  if (r.repeat === "Yearly") return date.slice(5) === r.date.slice(5);
+  return date === r.date;
+}
 export type Staff = {
+  color?: string;
+  tint?: string;
   id: string;
   kind: "person" | "group";
   name: string;
@@ -19,6 +49,8 @@ export type Staff = {
   days: number[];
 };
 export type Job = {
+  activity?: string;
+  until?: string;
   id: string;
   person: string;
   title: string;
@@ -43,6 +75,11 @@ export type Entry = {
   lng?: number;
 };
 export type Desk = {
+  reminders?: Reminder[];
+  brands?: string[];
+  mapping?: Record<string, string>;
+  ledger?: Sale[];
+  request?: number;
   people: Staff[];
   jobs: Job[];
   log: Entry[];
@@ -50,6 +87,10 @@ export type Desk = {
   version: number;
 };
 export type Workspace = {
+  user?: string;
+  locations?: LocationRow[];
+  limit?: number;
+  sales?: Sale[];
   id: string;
   name: string;
   cap: number;
@@ -80,6 +121,7 @@ export const stages = [
 ];
 export const complete = (s: string) => stages.slice(6).includes(s);
 export const blank = (kind: Staff["kind"] = "person"): Staff => ({
+  color: "",
   id: crypto.randomUUID(),
   name: "",
   title: "",
@@ -158,6 +200,8 @@ export function initial(sample = false, name = "Eastern Motors"): Desk {
   ) {
     d.people.push({
       ...blank(kind),
+      color:
+        kind === "group" ? ["#d44752", "#3262da", "#07866d", "#d17b11"][k] : "",
       id,
       name: n,
       title,
@@ -325,6 +369,26 @@ const validDate = (s: string) =>
   Number.isFinite(Date.parse(s)) &&
   shift(s, 0) === s;
 const point = (p: Staff) => Number.isFinite(p.x) && Number.isFinite(p.y);
+export function colors(people: Staff[]) {
+  const nodes = new Map(people.map((p) => [p.id, p]));
+  const memo = new Map<string, string>();
+  function resolve(p?: Staff): string {
+    if (!p) return "#50658f";
+    if (memo.has(p.id)) return memo.get(p.id)!;
+    const preset =
+      p.color === undefined && p.kind === "group"
+        ? ["#d44752", "#3262da", "#07866d", "#d17b11"][
+            ["Workshop", "Logistics", "Field service", "Inventory"].indexOf(
+              p.name,
+            )
+          ]
+        : "";
+    const color = p.color || preset || resolve(nodes.get(p.parent));
+    memo.set(p.id, color);
+    return color;
+  }
+  return people.map((p) => ({ ...p, tint: resolve(p) }));
+}
 export function scope(d: Desk, w: Workspace): Board {
   const me = d.people.find((p) => p.id === w.me);
   const people = w.full
@@ -336,7 +400,12 @@ export function scope(d: Desk, w: Workspace): Board {
   return {
     ...d,
     workspace: w,
-    people,
+    people: colors(people),
+    reminders: d.reminders?.filter((r) => r.owner === w.user),
+    brands: w.full ? d.brands : undefined,
+    mapping: w.full ? d.mapping : undefined,
+    ledger: w.full ? d.ledger : undefined,
+    request: w.full ? d.request : undefined,
     jobs: d.jobs.filter((j) => ids.has(j.person)),
     log: d.log
       .filter(
@@ -351,7 +420,7 @@ export function change(d: Desk, w: Workspace, a: any) {
     "This workspace changed. Refresh and try again.",
   );
   const view = scope(d, w),
-    members = view.people,
+    members = w.full ? d.people : view.people,
     find = (id: string) => members.find((p) => p.id === id);
   const p = find(a.person),
     j = view.jobs.find((j) => j.id === a.job);
@@ -368,7 +437,37 @@ export function change(d: Desk, w: Workspace, a: any) {
       text: "",
       ...fields,
     });
-  if (a.kind === "update") {
+  if (a.kind === "reminder") {
+    ensure(w.user);
+    const items = (d.reminders ??= []);
+    const existing = items.find((r) => r.id === a.id && r.owner === w.user);
+    ensure(!a.id || existing);
+    if (a.remove) {
+      ensure(existing);
+      d.reminders = items.filter((r) => r !== existing);
+    } else {
+      ensure(
+        validDate(a.date) &&
+          validTime(a.time) &&
+          typeof a.title === "string" &&
+          a.title.trim() &&
+          a.title.length <= 200 &&
+          ["Once", "Daily", "Weekly", "Monthly", "Yearly"].includes(a.repeat),
+        "Check reminder",
+      );
+      const reminder = {
+        id: existing?.id || crypto.randomUUID(),
+        owner: w.user,
+        title: a.title,
+        date: a.date,
+        time: a.time,
+        repeat: a.repeat,
+        done: a.done === true,
+      };
+      if (existing) Object.assign(existing, reminder);
+      else items.push(reminder);
+    }
+  } else if (a.kind === "update") {
     ensure(j && j.person === a.person && (w.manage || w.me === j.person));
     ensure(
       stages.includes(a.status) &&
@@ -395,6 +494,70 @@ export function change(d: Desk, w: Workspace, a: any) {
   } else {
     ensure(w.manage);
     switch (a.kind) {
+      case "brand": {
+        ensure(
+          w.full &&
+            typeof a.name === "string" &&
+            a.name.trim() &&
+            a.name.length < 100,
+          "Choose a brand name",
+        );
+        const brands = (d.brands ??= [w.name]);
+        ensure(
+          !brands.some((x) => x.toLowerCase() === a.name.trim().toLowerCase()),
+          "Brand already exists",
+        );
+        brands.push(a.name.trim());
+        break;
+      }
+      case "link": {
+        ensure(
+          w.full &&
+            w.locations?.some((b) => b.id === a.branch) &&
+            (d.brands || [w.name]).includes(a.brand),
+        );
+        d.mapping = { ...d.mapping, [a.branch]: a.brand };
+        break;
+      }
+      case "capacity":
+        ensure(w.full && w.limit && w.limit < 100);
+        d.request = w.limit + 1;
+        break;
+      case "entry": {
+        ensure(
+          w.full &&
+            w.locations?.some((b) => b.id === a.branch) &&
+            ["Receipt", "Expense", "Outstanding"].includes(a.type) &&
+            validDate(a.date) &&
+            a.date <= date &&
+            typeof a.note === "string" &&
+            a.note.trim() &&
+            a.note.length <= 200 &&
+            typeof a.department === "string" &&
+            a.department.length <= 140 &&
+            Number.isFinite(a.amount) &&
+            a.amount >= 0.01 &&
+            a.amount <= 1e10,
+          "Check entry amount, date and location",
+        );
+        (d.ledger ??= []).unshift({
+          id: crypto.randomUUID(),
+          branch: a.branch,
+          kind: a.type,
+          date: a.date,
+          note: a.note,
+          department: a.department,
+          amount: Math.round(a.amount * 100) / 100,
+        });
+        break;
+      }
+      case "settle": {
+        const item = d.ledger?.find((x) => x.id === a.id);
+        ensure(w.full && item?.kind === "Outstanding");
+        item.kind = "Receipt";
+        item.date = date;
+        break;
+      }
       case "save": {
         const n: Staff = a.node;
         ensure(
@@ -452,6 +615,52 @@ export function change(d: Desk, w: Workspace, a: any) {
         const clean = Object.fromEntries(
           Object.keys(blank()).map((k) => [k, n[k as keyof Staff]]),
         ) as Staff;
+        ensure(
+          !n.color ||
+            (typeof n.color === "string" && /^#[a-f0-9]{6}$/i.test(n.color)),
+        );
+        clean.color = n.color ?? prev?.color;
+        if (
+          prev &&
+          prev.parent !== n.parent &&
+          n.parent &&
+          prev.department === n.department
+        ) {
+          const parent = find(n.parent)!;
+          clean.department =
+            parent.kind === "group" ? parent.name : parent.department;
+          clean.brand = parent.brand;
+        }
+        if (prev && prev.kind === "group" && prev.name !== clean.name) {
+          if (clean.department === prev.name) clean.department = clean.name;
+          for (const child of members) {
+            let up = child.parent;
+            while (up && up !== prev.id) up = find(up)?.parent || "";
+            if (up && child.department === prev.name)
+              child.department = clean.name;
+          }
+        }
+        if (
+          prev &&
+          prev.parent !== clean.parent &&
+          prev.department !== clean.department
+        ) {
+          for (const child of members) {
+            let up = child.parent;
+            while (up && up !== n.id) up = find(up)?.parent || "";
+            if (up && child.department === prev.department) {
+              child.department = clean.department;
+              if (child.brand === prev.brand) child.brand = clean.brand;
+            }
+          }
+        }
+        if (a.apply) {
+          for (const child of members) {
+            let up = child.parent;
+            while (up && up !== n.id) up = find(up)?.parent || "";
+            if (up) child.color = "";
+          }
+        }
         if (prev) Object.assign(prev, clean);
         else d.people.push(clean);
         break;
@@ -487,7 +696,27 @@ export function change(d: Desk, w: Workspace, a: any) {
             "Check job fields",
           );
         ensure(a.title.trim() && a.place.trim(), "Add a job and destination");
+        const activity = a.activity || "Job";
+        ensure(
+          ["Job", "Meeting", "Appointment", "Shift"].includes(activity) &&
+            (!a.until || validTime(a.until)) &&
+            (activity !== "Shift" || a.until),
+          "Check activity and end time",
+        );
+        if (activity === "Shift")
+          ensure(
+            !d.jobs.some(
+              (x) =>
+                x.activity === "Shift" &&
+                x.id !== a.job &&
+                x.person === p.id &&
+                x.date === a.date,
+            ),
+            "Edit the existing shift for this date",
+          );
         const item = {
+          activity,
+          until: a.until || "",
           person: p.id,
           date: a.date,
           time: a.time,
